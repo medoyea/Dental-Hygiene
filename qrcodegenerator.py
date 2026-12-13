@@ -15,7 +15,7 @@ qr.add_data(url)
 qr.make(fit=True)
 
 # Create and save the QR code image
-img = qr.make_image(fill_color="blue", back_color="white")
+img = qr.make_image(fill_color="black", back_color="white")
 img.save("qrcode.png")
 
 print("QR code generated successfully!")
