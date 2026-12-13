@@ -6,6 +6,8 @@ const contributorPhotoUrl=filename=>contributorPhotoUrls[`./contributors/${filen
 
 const faqs=[];
 const videos=[];
+let questionsExpanded=false;
+const initialFaqCount=6;
 const blogs=[
   {category:'EVERYDAY CARE',time:'5 MIN READ',title:'The tiny daily habits that make a big difference',desc:'A kinder, simpler approach to building a routine your smile will thank you for.',palette:'lilac',art:'tooth'},
   {category:'GUM HEALTH',time:'4 MIN READ',title:'Let’s talk about your gums',desc:'What your gums might be telling you, and how to give them a little extra care.',palette:'peach',art:'flower'},
@@ -38,7 +40,13 @@ let currentPlaceholder='';
 function placeholderSuggestions(){return currentLang==='ar'?['كيف أخفف حساسية الأسنان؟','ما الطريقة الصحيحة لاستخدام الخيط؟','كم مرة أفرّش أسناني؟','لماذا تنزف اللثة؟']:['What causes tooth sensitivity?','How should I floss?','How often should I brush?','Why do gums bleed?']}
 function startPlaceholderRotation(){window.clearTimeout(placeholderTimer);if(search.value||document.activeElement===search)return;const suggestions=placeholderSuggestions();placeholderIndex%=suggestions.length;currentPlaceholder=suggestions[placeholderIndex];let position=0;search.placeholder='';const typeNext=()=>{if(search.value||document.activeElement===search)return;position++;search.placeholder=currentPlaceholder.slice(0,position);if(position<currentPlaceholder.length)placeholderTimer=window.setTimeout(typeNext,65);else placeholderTimer=window.setTimeout(eraseNext,3000)};const eraseNext=()=>{if(search.value||document.activeElement===search)return;position--;search.placeholder=currentPlaceholder.slice(0,position);if(position>0)placeholderTimer=window.setTimeout(eraseNext,35);else{placeholderIndex=(placeholderIndex+1)%suggestions.length;placeholderTimer=window.setTimeout(startPlaceholderRotation,250)}};typeNext()}
 
-function renderQuestions(){questionGrid.innerHTML=faqs.map(f=>`<button class="question-card" data-faq="${escapeHtml(f.id)}"><span class="q-card-top"><span class="q-arrow" aria-hidden="true"></span></span><strong>${escapeHtml(getFaqTitle(f))}</strong></button>`).join('')}
+function renderQuestions(){questionGrid.innerHTML=faqs.map((f,index)=>`<button class="question-card${index>=initialFaqCount&&!questionsExpanded?' is-collapsed':''}" data-faq="${escapeHtml(f.id)}" ${index>=initialFaqCount&&!questionsExpanded?'hidden':''}><span class="q-card-top"><span class="q-arrow" aria-hidden="true"></span></span><strong>${escapeHtml(getFaqTitle(f))}</strong></button>`).join('');const toggle=document.querySelector('#faqListToggle');toggle.hidden=faqs.length<=initialFaqCount;toggle.setAttribute('aria-expanded',String(questionsExpanded));toggle.textContent=questionsExpanded?t('Show fewer questions','عرض أسئلة أقل'):t('Show all questions','عرض كل الأسئلة')}
+document.querySelector('#faqListToggle').addEventListener('click',event=>{
+  const button=event.currentTarget;questionsExpanded=!questionsExpanded;button.setAttribute('aria-expanded',String(questionsExpanded));button.textContent=questionsExpanded?t('Show fewer questions','عرض أسئلة أقل'):t('Show all questions','عرض كل الأسئلة');
+  const extraCards=[...questionGrid.querySelectorAll('.question-card')].slice(initialFaqCount);
+  if(questionsExpanded){extraCards.forEach((card,index)=>{card.hidden=false;card.classList.remove('is-collapsed');card.style.animationDelay=`${Math.min(index,8)*35}ms`;card.classList.add('faq-card-reveal');window.setTimeout(()=>{card.classList.remove('faq-card-reveal');card.style.removeProperty('animation-delay')},500)})}
+  else{extraCards.forEach((card,index)=>{card.style.animationDelay=`${Math.min(index,8)*20}ms`;card.classList.add('faq-card-hide');window.setTimeout(()=>{if(!questionsExpanded){card.hidden=true;card.classList.add('is-collapsed')}card.classList.remove('faq-card-hide');card.style.removeProperty('animation-delay')},260)})}
+});
 function matches(q){const normalized=q.trim().toLowerCase();return normalized?faqs.filter(f=>(getFaqTitle(f)+' '+(f.title||'')+' '+(f.tags||'')+' '+(f.tagsAr||'')).toLowerCase().includes(normalized)):faqs.slice(0,4)}
 function renderResults(){const found=matches(search.value);results.innerHTML=`<div class="result-label">${t('SUGGESTED QUESTIONS','أسئلة مقترحة')}</div>`+(found.length?found.map(f=>`<button class="result-item" role="option" data-faq="${escapeHtml(f.id)}">${escapeHtml(getFaqTitle(f))}</button>`).join(''):`<div class="no-results">${t('No exact match yet. Try a different search, or browse a question below.','لم نجد سؤالًا مطابقًا. جرّب كلمات أخرى أو اختر أحد الأسئلة أدناه.')}</div>`);search.setAttribute('aria-expanded','true')}
 renderQuestions();
