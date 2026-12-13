@@ -136,15 +136,21 @@ const posterStack=document.querySelector('#posterStack');
 const posterEmpty=document.querySelector('#posterEmpty');
 const posterMoreButton=document.querySelector('#posterMoreButton');
 function renderPosters(animateNew=false){
-  const ar=currentLang==='ar';const visible=postersExpanded?posters:posters.slice(0,2);
-  posterStack.innerHTML=visible.map((poster,index)=>{
-    const title=ar?(poster.title_ar||poster.title_en):(poster.title_en||poster.title_ar);
-    const description=ar?(poster.description_ar||poster.description_en):(poster.description_en||poster.description_ar);
-    const image=safeExternalUrl(poster.image_url);if(!image)return '';
-    return `<article class="poster-card${animateNew&&index>=2?' poster-card-enter':''}"><img src="${escapeHtml(image)}" alt="${escapeHtml(title)}" loading="lazy"><div class="poster-card-copy"><h3>${escapeHtml(title)}</h3>${description?`<p>${escapeHtml(description)}</p>`:''}</div></article>`;
+  const ar=currentLang==='ar';const groups=[];const groupMap=new Map();
+  posters.forEach(poster=>{const key=poster.group_id||`poster-${poster.id}`;let group=groupMap.get(key);if(!group){group={items:[],order:poster.display_order||0};groupMap.set(key,group);groups.push(group)}group.items.push(poster)});
+  groups.forEach(group=>group.items.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)));
+  const visible=postersExpanded?groups:groups.slice(0,2);
+  posterStack.innerHTML=visible.map((group,index)=>{
+    const first=group.items[0];const title=ar?(first.title_ar||first.title_en):(first.title_en||first.title_ar);
+    const description=ar?(first.description_ar||first.description_en):(first.description_en||first.description_ar);
+    const imageMarkup=group.items.map((poster,versionIndex)=>{const image=safeExternalUrl(poster.image_url);if(!image)return '';const alt=title||t('Dental health poster','ملصق توعوي لصحة الفم والأسنان');return group.items.length>1?`<div class="poster-version"><img src="${escapeHtml(image)}" alt="${escapeHtml(alt)} · ${t('version','نسخة')} ${versionIndex+1}" loading="lazy"><span>${t('Version','النسخة')} ${versionIndex+1}</span></div>`:`<img src="${escapeHtml(image)}" alt="${escapeHtml(alt)}" loading="lazy">`}).join('');
+    const caption=description?`<div class="poster-card-copy">${title?`<h3>${escapeHtml(title)}</h3>`:''}<p>${escapeHtml(description)}</p></div>`:'';
+    const media=group.items.length>1?`<div class="poster-versions">${imageMarkup}</div>`:imageMarkup;
+    const groupLabel=group.items.length>1?t(`${group.items.length} versions of the same poster`,group.items.length===2?'نسختان من الملصق نفسه':'ثلاث نسخ من الملصق نفسه'):'';
+    return `<article class="poster-card${animateNew&&index>=2?' poster-card-enter':''}">${media}${groupLabel?`<div class="poster-group-label">${groupLabel}</div>`:''}${caption}</article>`;
   }).join('');
-  posterEmpty.hidden=posters.length>0;posterEmpty.textContent=t('Posters and resources will appear here.','ستظهر الملصقات والمواد التوعوية هنا.');
-  posterMoreButton.hidden=posters.length<=2;posterMoreButton.setAttribute('aria-expanded',String(postersExpanded));posterMoreButton.textContent=postersExpanded?t('Show fewer posters','عرض ملصقات أقل'):t('Show more posters','عرض المزيد من الملصقات');
+  posterEmpty.hidden=groups.length>0;posterEmpty.textContent=t('Posters and resources will appear here.','ستظهر الملصقات والمواد التوعوية هنا.');
+  posterMoreButton.hidden=groups.length<=2;posterMoreButton.setAttribute('aria-expanded',String(postersExpanded));posterMoreButton.textContent=postersExpanded?t('Show fewer posters','عرض ملصقات أقل'):t('Show more posters','عرض المزيد من الملصقات');
 }
 posterMoreButton.addEventListener('click',()=>{postersExpanded=!postersExpanded;renderPosters(postersExpanded)});
 function renderUniversityLinks(){
@@ -154,7 +160,7 @@ function renderUniversityLinks(){
 }
 async function loadPostersAndUniversityLinks(){
   const [posterResult,linkResult]=await Promise.all([
-    supabase.from('posters').select('id,title_en,title_ar,description_en,description_ar,image_url,display_order,status').eq('status','published').order('display_order').order('created_at',{ascending:false}),
+    supabase.from('posters').select('id,title_en,title_ar,description_en,description_ar,image_url,group_id,display_order,created_at,status').eq('status','published').order('display_order').order('created_at',{ascending:false}),
     supabase.from('university_links').select('id,label_en,label_ar,url,display_order,status').eq('status','published').order('display_order').order('created_at')
   ]);
   if(posterResult.error)console.info('Poster library is not configured yet:',posterResult.error.message);else posters.push(...(posterResult.data||[]));
@@ -221,7 +227,7 @@ const menu=document.querySelector('.menu-toggle');const nav=document.querySelect
 
 function applyLanguage(){const ar=currentLang==='ar';document.documentElement.lang=ar?'ar':'en';document.documentElement.dir=ar?'rtl':'ltr';document.title=ar?'فمك يتحدث — معلومات لصحة الفم':'Your Mouth Speaks — Dental care, made clearer';document.querySelector('#languageToggle').textContent=ar?'English':'العربية';document.querySelector('#languageToggle').setAttribute('aria-label',ar?'Switch language to English':'تغيير اللغة إلى العربية');document.querySelector('.menu-toggle').setAttribute('aria-label',ar?'فتح القائمة':'Open menu');document.querySelector('#backToQuestions').textContent=t('Back','رجوع');document.querySelector('#backToQuestions').setAttribute('aria-label',t('Back to questions','العودة للأسئلة'));document.querySelector('#closeChat').textContent=t('Close','إغلاق');document.querySelector('#adminGateTitle').textContent=t('Admin access','دخول الإدارة');document.querySelector('#adminGateDescription').textContent=t('Enter the admin access number.','أدخل رقم دخول الإدارة.');document.querySelector('#adminCodeLabel').textContent=t('Access number','رقم الدخول');document.querySelector('#adminGateCancel').textContent=t('Cancel','إلغاء');document.querySelector('.admin-gate-submit').textContent=t('Continue','متابعة');
 const set=(s,value)=>{const el=document.querySelector(s);if(el)el.innerHTML=value};
-set('.nav-links',`<a href="#answers">${t('Find an answer','ابحث عن إجابة')}</a><a href="#journal">${t('The journal','المدونة')}</a><a href="#videos">${t('Videos','الفيديوهات')}</a><a href="#posters">${t('Posters','الملصقات')}</a><a href="#dentists">${t('Find a dentist','ابحث عن طبيب أسنان')}</a><a href="#about">${t('About us','من نحن')}</a>`);
+set('.nav-links',`<a href="#answers">${t('Find an answer','ابحث عن إجابة')}</a><a href="#videos">${t('Videos','الفيديوهات')}</a><a href="#posters">${t('Posters','الملصقات')}</a><a href="#dentists">${t('Find a dentist','ابحث عن طبيب أسنان')}</a><a href="#about">${t('About us','من نحن')}</a>`);
 set('.top-cta',t('Let’s get you answers','لنعثر لك على إجابة'));
 set('.hero h1',ar?'صحة فمك تبدأ<br /><span>بـإجابات واضحة.</span>':'Good oral health<br />starts with <span>good answers.</span>');
 set('.hero-copy',t('A friendly place for the questions you’ve always had about your smile. Thoughtfully guided by dental professionals at BUE.','مساحة ودودة لإجابات أسئلتك عن ابتسامتك، بإرشاد أطباء ومتخصصين في طب الأسنان بالجامعة البريطانية في مصر.'));

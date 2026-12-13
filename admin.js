@@ -43,7 +43,7 @@ function setSignedIn(user){
 function renderList(selector,items,type){
   const root=document.querySelector(selector);root.replaceChildren();
   if(!items.length){const empty=document.createElement('div');empty.className='saved-empty';empty.textContent=t('Nothing added yet.','لا توجد إضافات حتى الآن.');root.append(empty);return}
-  items.forEach(item=>{const row=document.createElement('div');row.className='saved-item';const title=document.createElement('span');title.className='saved-item-title';title.textContent=language==='ar'?(item.title_ar||item.title_en):(item.title_en||item.title_ar);const remove=document.createElement('button');remove.type='button';remove.className='delete-item';remove.dataset.type=type;remove.dataset.id=item.id;remove.textContent=t('Delete','حذف');row.append(title,remove);root.append(row)})
+  items.forEach(item=>{const row=document.createElement('div');row.className='saved-item';const title=document.createElement('span');title.className='saved-item-title';title.textContent=type==='poster'?t('Poster image', 'صورة ملصق'):(language==='ar'?(item.title_ar||item.title_en):(item.title_en||item.title_ar));const remove=document.createElement('button');remove.type='button';remove.className='delete-item';remove.dataset.type=type;remove.dataset.id=item.id;remove.textContent=t('Delete','حذف');row.append(title,remove);root.append(row)})
 }
 async function renderSaved(){
   const [faqResult,blogResult,dentistResult,videoResult,posterResult,universityLinkResult]=await Promise.all([
@@ -92,20 +92,44 @@ document.querySelector('#videoForm').addEventListener('submit',async event=>{
   if(error){console.error(error);notify(t('Video could not be saved. Run supabase-video-schema.sql in your Supabase SQL Editor first.','تعذّر حفظ الفيديو. شغّل ملف supabase-video-schema.sql في محرر SQL على Supabase أولًا.'));return}
   form.reset();await renderSaved();notify(t('Video saved to the website.','تم حفظ الفيديو على الموقع.'));
 });
-document.querySelector('#posterForm').addEventListener('submit',async event=>{
-  event.preventDefault();if(!signedInUser)return;const form=event.currentTarget,data=formData(form),button=form.querySelector('[type="submit"]'),file=form.elements.posterImage.files[0];
-  if(!file){notify(t('Choose a poster image first.','اختر صورة الملصق أولًا.'));return}
-  const allowedTypes=['image/jpeg','image/png','image/webp'];
-  if(!allowedTypes.includes(file.type)||file.size>10*1024*1024){notify(t('Use a JPG, PNG, or WebP image up to 10 MB.','استخدم صورة JPG أو PNG أو WebP بحجم يصل إلى ١٠ ميجابايت.'));return}
-  button.disabled=true;
-  const extension=({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp'})[file.type];
-  const imagePath=`${signedInUser.id}/${crypto.randomUUID()}.${extension}`;
-  const {error:uploadError}=await supabase.storage.from('posters').upload(imagePath,file,{contentType:file.type,upsert:false});
-  if(uploadError){button.disabled=false;console.error(uploadError);notify(t('Poster upload failed. Run supabase-poster-links-schema.sql and try again.','فشل رفع الملصق. شغّل ملف supabase-poster-links-schema.sql ثم حاول مجددًا.'));return}
-  const imageUrl=supabase.storage.from('posters').getPublicUrl(imagePath).data.publicUrl;
-  const {error}=await supabase.from('posters').insert({title_en:data.posterTitleEn.trim(),title_ar:data.posterTitleAr.trim(),description_en:data.posterDescriptionEn.trim(),description_ar:data.posterDescriptionAr.trim(),image_url:imageUrl,image_path:imagePath,display_order:Number(data.posterOrder)||0,status:data.posterStatus,created_by:signedInUser.id});
-  if(error){await supabase.storage.from('posters').remove([imagePath]);button.disabled=false;console.error(error);notify(t('Poster details could not be saved. Check the posters table policies.','تعذّر حفظ بيانات الملصق. تحقق من جدول الملصقات وسياسات الوصول.'));return}
-  button.disabled=false;form.reset();await renderSaved();notify(t('Poster saved to the website.','تم حفظ الملصق على الموقع.'));
+const posterForm=document.querySelector('#posterForm');
+const posterFiles=posterForm.elements.posterImages;
+const posterDropzone=document.querySelector('#posterDropzone');
+const posterFileStatus=document.querySelector('#posterFileStatus');
+const allowedPosterTypes=['image/jpeg','image/png','image/webp'];
+function showPosterFileCount(){const count=[...posterFiles.files].filter(file=>allowedPosterTypes.includes(file.type)).length;posterFileStatus.textContent=count?t(`${count} image${count===1?'':'s'} selected.`,`تم اختيار ${count} صورة.`):t('No poster images selected yet.','لم يتم اختيار صور للملصقات بعد.')}
+document.querySelector('#adminLanguage').addEventListener('click',()=>window.setTimeout(showPosterFileCount,0));
+document.querySelector('#choosePosterFolder').addEventListener('click',()=>posterFiles.click());
+posterFiles.addEventListener('change',showPosterFileCount);
+posterDropzone.addEventListener('dragover',event=>{event.preventDefault();posterDropzone.classList.add('is-dragging')});
+posterDropzone.addEventListener('dragleave',event=>{if(!posterDropzone.contains(event.relatedTarget))posterDropzone.classList.remove('is-dragging')});
+async function filesFromDrop(dataTransfer){
+  const readEntry=entry=>new Promise((resolve,reject)=>entry.file(resolve,reject));
+  const readDirectory=async entry=>{const reader=entry.createReader();const entries=[];while(true){const batch=await new Promise((resolve,reject)=>reader.readEntries(resolve,reject));if(!batch.length)break;entries.push(...batch)}return (await Promise.all(entries.map(entry=>entry.isFile?readEntry(entry):entry.isDirectory?readDirectory(entry):[]))).flat()};
+  const entries=[...dataTransfer.items].map(item=>item.webkitGetAsEntry?.()).filter(Boolean);
+  return entries.length?(await Promise.all(entries.map(entry=>entry.isFile?readEntry(entry):entry.isDirectory?readDirectory(entry):[]))).flat():[...dataTransfer.files];
+}
+posterDropzone.addEventListener('drop',async event=>{event.preventDefault();posterDropzone.classList.remove('is-dragging');const files=await filesFromDrop(event.dataTransfer);const transfer=new DataTransfer();files.filter(file=>allowedPosterTypes.includes(file.type)).forEach(file=>transfer.items.add(file));posterFiles.files=transfer.files;showPosterFileCount()});
+posterForm.addEventListener('submit',async event=>{
+  event.preventDefault();if(!signedInUser)return;const data=formData(posterForm),button=posterForm.querySelector('[type="submit"]');
+  const files=[...posterFiles.files].filter(file=>allowedPosterTypes.includes(file.type));
+  if(!files.length){notify(t('Choose or drop a folder of poster images first.','اختر مجلد صور أو اسحبه إلى هنا أولًا.'));return}
+  if(posterForm.elements.groupPosterPair.checked&&![2,3].includes(files.length)){notify(t('Select exactly two or three images to group them as versions.','اختر صورتين أو ثلاث صور لتجميعها كنسخ من ملصق واحد.'));return}
+  if(files.some(file=>file.size>10*1024*1024)){notify(t('Every image must be no larger than 10 MB.','يجب ألا يتجاوز حجم أي صورة ١٠ ميجابايت.'));return}
+  button.disabled=true;let uploaded=0;let failed=0;const firstOrder=Number(data.posterOrder)||0;const groupId=posterForm.elements.groupPosterPair.checked?crypto.randomUUID():null;
+  for(const [index,file] of files.entries()){
+    posterFileStatus.textContent=t(`Uploading ${index+1} of ${files.length}: ${file.name}`,`جارٍ رفع ${index+1} من ${files.length}: ${file.name}`);
+    const extension=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'})[file.type];
+    const imagePath=`${signedInUser.id}/${crypto.randomUUID()}.${extension}`;
+    const {error:uploadError}=await supabase.storage.from('posters').upload(imagePath,file,{contentType:file.type,upsert:false});
+    if(uploadError){console.error('Poster image upload failed:',file.name,uploadError);failed++;continue}
+    const imageUrl=supabase.storage.from('posters').getPublicUrl(imagePath).data.publicUrl;
+    const {error}=await supabase.from('posters').insert({title_en:'',title_ar:'',description_en:data.posterDescriptionEn.trim(),description_ar:data.posterDescriptionAr.trim(),group_id:groupId,image_url:imageUrl,image_path:imagePath,display_order:firstOrder+(groupId?0:index),status:data.posterStatus,created_by:signedInUser.id});
+    if(error){await supabase.storage.from('posters').remove([imagePath]);console.error('Poster details could not be saved:',file.name,error);failed++;continue}
+    uploaded++;
+  }
+  button.disabled=false;posterForm.reset();showPosterFileCount();await renderSaved();
+  notify(failed?t(`${uploaded} poster(s) uploaded; ${failed} failed. You can retry the failed images.`, `تم رفع ${uploaded} ملصقًا؛ تعذّر رفع ${failed}. يمكنك إعادة المحاولة للصور التي لم تُرفع.`):t(`${uploaded} poster(s) uploaded to the website.`, `تم رفع ${uploaded} ملصقًا إلى الموقع.`));
 });
 document.querySelector('#universityLinkForm').addEventListener('submit',async event=>{
   event.preventDefault();if(!signedInUser)return;const form=event.currentTarget,data=formData(form),button=form.querySelector('[type="submit"]');

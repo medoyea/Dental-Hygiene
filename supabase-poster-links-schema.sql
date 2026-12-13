@@ -6,6 +6,7 @@ create table if not exists public.posters (
   title_ar text not null,
   description_en text not null default '',
   description_ar text not null default '',
+  group_id uuid,
   image_url text not null,
   image_path text not null,
   display_order integer not null default 0,
@@ -14,6 +15,8 @@ create table if not exists public.posters (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.posters add column if not exists group_id uuid;
 
 create table if not exists public.university_links (
   id uuid primary key default gen_random_uuid(),
@@ -28,6 +31,7 @@ create table if not exists public.university_links (
 );
 
 create index if not exists posters_published_order_idx on public.posters (status, display_order, created_at desc);
+create index if not exists posters_group_id_idx on public.posters (group_id) where group_id is not null;
 create index if not exists university_links_published_order_idx on public.university_links (status, display_order, created_at);
 
 alter table public.posters enable row level security;
