@@ -16,7 +16,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="#home" aria-label="websitename"><span>websitename</span></a>
-    <nav class="nav-links" aria-label="Main navigation"><a href="#answers">Find an answer</a><a href="#journal">The journal</a><a href="#dentists">Find a dentist</a><a href="#about">About us</a></nav>
+    <nav class="nav-links" aria-label="Main navigation"><a href="#answers">Find an answer</a><a href="#journal">The journal</a><a href="#videos">Videos</a><a href="#dentists">Find a dentist</a><a href="#about">About us</a></nav>
     <a class="top-cta" href="#answers">Let’s get you answers</a>
     <button class="language-toggle" id="languageToggle" type="button" aria-label="Switch language to English">English</button>
     <button class="menu-toggle" aria-label="فتح القائمة" aria-expanded="false"></button>
@@ -64,6 +64,12 @@
       <div class="journal-heading"><div><div class="eyebrow soft-eyebrow">WEBSITENAME JOURNAL</div><h2>Little reads for<br />brighter smiles.</h2></div><a href="#journal" class="all-articles">All articles</a></div>
       <div class="blog-grid" id="blogGrid"></div>
       <div class="editorial-note"><p>Good advice comes from people who care.<br /><b>Every article is created with dental professionals at BUE.</b></p></div>
+    </section>
+
+    <section class="video-library section-shell" id="videos" aria-labelledby="videosHeading">
+      <div class="video-library-heading"><div><div class="eyebrow" id="videosEyebrow">WATCH AND LEARN</div><h2 id="videosHeading">Dental care, explained.</h2></div><p id="videosIntro">Short videos to help make oral health easier to understand.</p></div>
+      <div class="video-grid" id="videoGrid" aria-live="polite"></div>
+      <p class="video-empty" id="videoEmpty" hidden></p>
     </section>
 
     <section class="dentist-directory section-shell" id="dentists" aria-labelledby="dentistHeading">

@@ -48,7 +48,7 @@
 
     <div class="admin-layout" hidden>
       <section class="editor-card">
-        <div class="editor-tabs" role="tablist"><button class="editor-tab active" type="button" role="tab" aria-selected="true" aria-controls="faqForm" data-panel="faqPanel" data-en="Add FAQ" data-ar="إضافة سؤال شائع">إضافة سؤال شائع</button><button class="editor-tab" type="button" role="tab" aria-selected="false" aria-controls="blogForm" data-panel="blogPanel" data-en="Write a blog" data-ar="كتابة مقال">كتابة مقال</button><button class="editor-tab" type="button" role="tab" aria-selected="false" aria-controls="dentistForm" data-panel="dentistPanel" data-en="Add a dentist" data-ar="إضافة طبيب أسنان">إضافة طبيب أسنان</button></div>
+        <div class="editor-tabs" role="tablist"><button class="editor-tab active" type="button" role="tab" aria-selected="true" aria-controls="faqForm" data-panel="faqPanel" data-en="Add FAQ" data-ar="إضافة سؤال شائع">إضافة سؤال شائع</button><button class="editor-tab" type="button" role="tab" aria-selected="false" aria-controls="blogForm" data-panel="blogPanel" data-en="Write a blog" data-ar="كتابة مقال">كتابة مقال</button><button class="editor-tab" type="button" role="tab" aria-selected="false" aria-controls="dentistForm" data-panel="dentistPanel" data-en="Add a dentist" data-ar="إضافة طبيب أسنان">إضافة طبيب أسنان</button><button class="editor-tab" type="button" role="tab" aria-selected="false" aria-controls="videoForm" data-panel="videoPanel" data-en="Add a video" data-ar="إضافة فيديو">إضافة فيديو</button></div>
         <form id="faqForm" class="editor-form" data-panel-content="faqPanel">
           <div class="form-heading"><div><h2 data-en="Add a FAQ" data-ar="إضافة سؤال شائع">إضافة سؤال شائع</h2><p data-en="Write the question and one ready-made question-and-answer pair for ZOY." data-ar="اكتب السؤال وأضف سؤالًا جاهزًا وإجابته ليعرضهما زوي.">اكتب السؤال وأضف سؤالًا جاهزًا وإجابته ليعرضهما زوي.</p></div></div>
           <div class="field-grid">
@@ -122,6 +122,23 @@
           <label class="admin-checkbox"><input name="isSponsored" type="checkbox" /><span data-en="Mark this as a sponsored listing" data-ar="تمييز هذا الإدراج كإعلان مدفوع">تمييز هذا الإدراج كإعلان مدفوع</span></label>
           <button class="submit-button" type="submit" data-en="Save dentist listing" data-ar="حفظ بيانات العيادة">حفظ بيانات العيادة</button>
         </form>
+
+        <form id="videoForm" class="editor-form" data-panel-content="videoPanel" hidden>
+          <div class="form-heading"><div><h2 data-en="Add a video" data-ar="إضافة فيديو">إضافة فيديو</h2><p data-en="Paste a YouTube, Vimeo, or hosted MP4 link. Add the title and description in both languages." data-ar="الصق رابطًا من YouTube أو Vimeo أو رابط MP4 مستضافًا، ثم أضف العنوان والوصف باللغتين.">الصق رابطًا من YouTube أو Vimeo أو رابط MP4 مستضافًا، ثم أضف العنوان والوصف باللغتين.</p></div></div>
+          <div class="field-grid">
+            <label><span data-en="Video title · English" data-ar="عنوان الفيديو · الإنجليزية">عنوان الفيديو · الإنجليزية</span><input name="videoTitleEn" required maxlength="140" /></label>
+            <label><span data-en="Video title · Arabic" data-ar="عنوان الفيديو · العربية">عنوان الفيديو · العربية</span><input name="videoTitleAr" required maxlength="140" dir="rtl" /></label>
+            <label><span data-en="Description · English (optional)" data-ar="الوصف · الإنجليزية (اختياري)">الوصف · الإنجليزية (اختياري)</span><textarea name="videoDescriptionEn" rows="3" maxlength="500"></textarea></label>
+            <label><span data-en="Description · Arabic (optional)" data-ar="الوصف · العربية (اختياري)">الوصف · العربية (اختياري)</span><textarea name="videoDescriptionAr" rows="3" maxlength="500" dir="rtl"></textarea></label>
+            <label><span data-en="Category · English (optional)" data-ar="التصنيف · الإنجليزية (اختياري)">التصنيف · الإنجليزية (اختياري)</span><input name="videoCategoryEn" maxlength="60" /></label>
+            <label><span data-en="Category · Arabic (optional)" data-ar="التصنيف · العربية (اختياري)">التصنيف · العربية (اختياري)</span><input name="videoCategoryAr" maxlength="60" dir="rtl" /></label>
+            <label class="field-span-all"><span data-en="Video URL" data-ar="رابط الفيديو">رابط الفيديو</span><input name="videoUrl" type="url" required placeholder="https://youtu.be/..." /></label>
+            <label class="field-span-all"><span data-en="Thumbnail image URL (optional)" data-ar="رابط صورة الغلاف (اختياري)">رابط صورة الغلاف (اختياري)</span><input name="thumbnailUrl" type="url" placeholder="https://..." /></label>
+            <label><span data-en="Visibility" data-ar="حالة النشر">حالة النشر</span><select name="videoStatus"><option value="draft" data-en="Draft" data-ar="مسودة">مسودة</option><option value="published" data-en="Published" data-ar="منشور">منشور</option></select></label>
+          </div>
+          <p class="video-admin-note" data-en="For a video file on your computer, upload it to YouTube as Unlisted, then paste its link here. The video itself is not uploaded to this website." data-ar="إذا كان الفيديو على جهازك، ارفعه إلى YouTube كفيديو غير مدرج، ثم الصق رابطه هنا. لا يُرفع ملف الفيديو إلى هذا الموقع.">إذا كان الفيديو على جهازك، ارفعه إلى YouTube كفيديو غير مدرج، ثم الصق رابطه هنا. لا يُرفع ملف الفيديو إلى هذا الموقع.</p>
+          <button class="submit-button" type="submit" data-en="Save video" data-ar="حفظ الفيديو">حفظ الفيديو</button>
+        </form>
       </section>
 
       <aside class="saved-card">
@@ -130,6 +147,7 @@
         <div class="saved-section"><h3><span data-en="FAQs" data-ar="الأسئلة الشائعة">الأسئلة الشائعة</span><span id="faqCount" class="count-pill">0</span></h3><div id="savedFaqs" class="saved-list"></div></div>
         <div class="saved-section"><h3><span data-en="Blogs" data-ar="المقالات">المقالات</span><span id="blogCount" class="count-pill">0</span></h3><div id="savedBlogs" class="saved-list"></div></div>
         <div class="saved-section"><h3><span data-en="Dentists" data-ar="أطباء الأسنان">أطباء الأسنان</span><span id="dentistCount" class="count-pill">0</span></h3><div id="savedDentists" class="saved-list"></div></div>
+        <div class="saved-section"><h3><span data-en="Videos" data-ar="الفيديوهات">الفيديوهات</span><span id="videoCount" class="count-pill">0</span></h3><div id="savedVideos" class="saved-list"></div></div>
         <div id="adminNotice" class="admin-notice" role="status" aria-live="polite"></div>
       </aside>
     </div>

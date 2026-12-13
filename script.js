@@ -5,6 +5,7 @@ const contributorPhotoUrls=import.meta.glob('./contributors/*.png',{eager:true,q
 const contributorPhotoUrl=filename=>contributorPhotoUrls[`./contributors/${filename}`]||`contributors/${filename}`;
 
 const faqs=[];
+const videos=[];
 const blogs=[
   {category:'EVERYDAY CARE',time:'5 MIN READ',title:'The tiny daily habits that make a big difference',desc:'A kinder, simpler approach to building a routine your smile will thank you for.',palette:'lilac',art:'tooth'},
   {category:'GUM HEALTH',time:'4 MIN READ',title:'Let’s talk about your gums',desc:'What your gums might be telling you, and how to give them a little extra care.',palette:'peach',art:'flower'},
@@ -80,6 +81,46 @@ const dentistStatusText={
 };
 const distanceKm=(lat1,lon1,lat2,lon2)=>{const radians=value=>value*Math.PI/180;const dLat=radians(lat2-lat1),dLon=radians(lon2-lon1);const a=Math.sin(dLat/2)**2+Math.cos(radians(lat1))*Math.cos(radians(lat2))*Math.sin(dLon/2)**2;return 6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))};
 const safeExternalUrl=value=>{try{const url=new URL(value);return ['https:','http:'].includes(url.protocol)?url.href:''}catch{return ''}};
+const videoGrid=document.querySelector('#videoGrid');
+const videoEmpty=document.querySelector('#videoEmpty');
+function videoEmbedUrl(value){
+  const safe=safeExternalUrl(value);if(!safe)return null;
+  try{
+    const url=new URL(safe);const host=url.hostname.toLowerCase().replace(/^www\./,'');let id='';
+    if(['youtu.be','m.youtube.com','youtube.com','youtube-nocookie.com'].includes(host)){
+      if(host==='youtu.be')id=url.pathname.split('/').filter(Boolean)[0]||'';
+      else id=url.searchParams.get('v')||url.pathname.match(/^\/(?:embed|shorts|live)\/([^/?]+)/)?.[1]||'';
+      return /^[A-Za-z0-9_-]{6,20}$/.test(id)?{type:'embed',src:`https://www.youtube-nocookie.com/embed/${id}`} :null;
+    }
+    if(['vimeo.com','player.vimeo.com'].includes(host)){
+      id=url.pathname.split('/').filter(Boolean).pop()||'';
+      return /^\d{5,12}$/.test(id)?{type:'embed',src:`https://player.vimeo.com/video/${id}`} :null;
+    }
+    if(/\.(?:mp4|webm|ogg)$/i.test(url.pathname))return {type:'file',src:safe};
+  }catch{}
+  return null;
+}
+function renderVideos(){
+  const ar=currentLang==='ar';
+  if(!videos.length){videoGrid.replaceChildren();videoEmpty.hidden=false;videoEmpty.textContent=t('Videos are coming soon.','الفيديوهات قريبًا.');return}
+  videoEmpty.hidden=true;
+  videoGrid.innerHTML=videos.map(row=>{
+    const title=ar?(row.title_ar||row.title_en):(row.title_en||row.title_ar);
+    const description=ar?(row.description_ar||row.description_en):(row.description_en||row.description_ar);
+    const category=ar?(row.category_ar||row.category_en):(row.category_en||row.category_ar);
+    const player=videoEmbedUrl(row.video_url);if(!player)return '';
+    const thumbnail=safeExternalUrl(row.thumbnail_url||'');
+    const media=player.type==='embed'?`<iframe src="${escapeHtml(player.src)}" title="${escapeHtml(title)}" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`:`<video controls preload="metadata" ${thumbnail?`poster="${escapeHtml(thumbnail)}"`:''}><source src="${escapeHtml(player.src)}"></video>`;
+    return `<article class="video-card"><div class="video-player">${media}</div><div class="video-card-content">${category?`<div class="video-category">${escapeHtml(category)}</div>`:''}<h3>${escapeHtml(title)}</h3>${description?`<p>${escapeHtml(description)}</p>`:''}</div></article>`;
+  }).filter(Boolean).join('');
+  if(!videoGrid.childElementCount){videoEmpty.hidden=false;videoEmpty.textContent=t('No playable videos yet.','لا توجد فيديوهات قابلة للتشغيل بعد.')}
+}
+async function loadVideos(){
+  const {data,error}=await supabase.from('videos').select('id,title_en,title_ar,description_en,description_ar,category_en,category_ar,video_url,thumbnail_url,status').eq('status','published').order('created_at',{ascending:false});
+  if(error){console.info('Video library is not configured yet:',error.message);return}
+  videos.push(...(data||[]));renderVideos();
+}
+loadVideos();
 function updateDentistStatus(){const messages=dentistStatusText[dentistStatusKey];dentistStatus.textContent=messages?messages[currentLang==='ar'?1:0]:'';const buttonLabel=locationButton.querySelector('span');buttonLabel.textContent=dentistSearching?t('Finding nearby dentists…','جارٍ البحث عن أطباء قريبين…'):t('Find dentists near me','اعثر على أطباء قريبين');locationButton.setAttribute('aria-busy',String(dentistSearching))}
 function revealDentistResults(scrollToList=false){const firstReveal=!dentistResultsOpen;dentistResultsOpen=true;dentistResultsPanel.hidden=false;locationButton.setAttribute('aria-expanded','true');dentistFinder.classList.add('is-open');if(firstReveal){dentistResultsPanel.classList.remove('is-revealing');void dentistResultsPanel.offsetWidth;dentistResultsPanel.classList.add('is-revealing');window.setTimeout(()=>dentistResultsPanel.classList.remove('is-revealing'),850)}if(scrollToList)window.setTimeout(()=>dentistResultsPanel.scrollIntoView({behavior:'smooth',block:'start'}),180)}
 function renderDentists(){
@@ -139,7 +180,7 @@ const menu=document.querySelector('.menu-toggle');const nav=document.querySelect
 
 function applyLanguage(){const ar=currentLang==='ar';document.documentElement.lang=ar?'ar':'en';document.documentElement.dir=ar?'rtl':'ltr';document.title=ar?'websitename — معلومات لصحة أسنانك':'websitename — Dental care, made clearer';document.querySelector('#languageToggle').textContent=ar?'English':'العربية';document.querySelector('#languageToggle').setAttribute('aria-label',ar?'Switch language to English':'تغيير اللغة إلى العربية');document.querySelector('.menu-toggle').setAttribute('aria-label',ar?'فتح القائمة':'Open menu');document.querySelector('#backToQuestions').textContent=t('Back','رجوع');document.querySelector('#backToQuestions').setAttribute('aria-label',t('Back to questions','العودة للأسئلة'));document.querySelector('#closeChat').textContent=t('Close','إغلاق');document.querySelector('#adminGateTitle').textContent=t('Admin access','دخول الإدارة');document.querySelector('#adminGateDescription').textContent=t('Enter the admin access number.','أدخل رقم دخول الإدارة.');document.querySelector('#adminCodeLabel').textContent=t('Access number','رقم الدخول');document.querySelector('#adminGateCancel').textContent=t('Cancel','إلغاء');document.querySelector('.admin-gate-submit').textContent=t('Continue','متابعة');
 const set=(s,value)=>{const el=document.querySelector(s);if(el)el.innerHTML=value};
-set('.nav-links',`<a href="#answers">${t('Find an answer','ابحث عن إجابة')}</a><a href="#journal">${t('The journal','المدونة')}</a><a href="#dentists">${t('Find a dentist','ابحث عن طبيب أسنان')}</a><a href="#about">${t('About us','من نحن')}</a>`);
+set('.nav-links',`<a href="#answers">${t('Find an answer','ابحث عن إجابة')}</a><a href="#journal">${t('The journal','المدونة')}</a><a href="#videos">${t('Videos','الفيديوهات')}</a><a href="#dentists">${t('Find a dentist','ابحث عن طبيب أسنان')}</a><a href="#about">${t('About us','من نحن')}</a>`);
 set('.top-cta',t('Let’s get you answers','لنعثر لك على إجابة'));
 set('.hero h1',ar?'صحة فمك تبدأ<br /><span>بـإجابات واضحة.</span>':'Good oral health<br />starts with <span>good answers.</span>');
 set('.hero-copy',t('A friendly place for the questions you’ve always had about your smile. Thoughtfully guided by dental professionals at BUE.','مساحة ودودة لإجابات أسئلتك عن ابتسامتك، بإرشاد أطباء ومتخصصين في طب الأسنان بالجامعة البريطانية في مصر.'));
@@ -152,11 +193,12 @@ set('.other-copy',`<strong>${t('Something else on your mind?','هل لديك س�
 set('.trust-line',`${t('Made with care alongside dental professionals at','بالتعاون مع أطباء ومتخصصين في طب الأسنان بـ')} <strong>BUE</strong>`);
 set('.compose-label',t('PICK A QUESTION TO GET STARTED','اختر سؤالًا لنبدأ'));set('.chat-footer',t('Friendly information, supported by dental professionals. For personal advice, please speak with your dentist.','معلومات إرشادية بالتعاون مع متخصصين. للحصول على نصيحة شخصية، يرجى استشارة طبيب الأسنان.'));
 set('.journal-heading .soft-eyebrow',t('WEBSITENAME JOURNAL','مدونة WEBSITENAME'));set('.journal h2',ar?'مقالات قصيرة<br />لابتسامة أجمل.':'Little reads for<br />brighter smiles.');set('.all-articles',t('All articles','كل المقالات'));
+set('#videosEyebrow',t('WATCH AND LEARN','شاهد وتعلّم'));set('#videosHeading',t('Dental care, explained.','صحة الفم ببساطة.'));set('#videosIntro',t('Short videos to help make oral health easier to understand.','فيديوهات قصيرة تساعدك على فهم صحة الفم والعناية به.'));renderVideos();
 set('.directory-heading .eyebrow',t('A DIRECTORY YOU CAN TRUST','دليل لمساعدتك في الاختيار'));set('#dentistHeading',t('Find a dentist near you.','اعثر على طبيب أسنان قريب منك.'));set('.directory-heading p',t('Browse practices reviewed by our team, or sort listings by distance using your location.','تصفّح العيادات التي يراجعها فريقنا، أو رتّب النتائج حسب المسافة باستخدام موقعك.'));set('.dentist-search-label',t('Or search by dentist, clinic, or area','أو ابحث باسم الطبيب أو العيادة أو المنطقة'));dentistSearch.placeholder=t('Dentist, clinic, or area','طبيب أسنان أو عيادة أو منطقة');dentistSearch.dir=ar?'rtl':'ltr';locationButton.querySelector('span').textContent=dentistSearching?t('Finding nearby dentists…','جارٍ البحث عن أطباء قريبين…'):t('Find dentists near me','اعثر على أطباء قريبين');
 set('.editorial-note p',`${t('Good advice comes from people who care.','النصيحة الجيدة تأتي ممن يهتمون بصحتك.')}<br /><b>${t('Every article is created with dental professionals at BUE.','كل مقال يُعد بالتعاون مع أطباء ومتخصصين في طب الأسنان بالجامعة البريطانية في مصر.')}</b>`);
 set('.about-top .eyebrow',t('A SMILE IS A TEAM EFFORT',''));set('.about-top h2',ar?'تعرّف على فريق<br />صنع هذه <span>المبادرة.</span>':'Meet the people<br />behind the <span>care.</span>');set('.about-top p',t('We’re a team of BUE students working alongside dental professionals to make oral health information feel a little more human — and a lot easier to find.','نحن فريق من طلاب الجامعة البريطانية في مصر، نعمل مع أطباء ومتخصصين لنجعل معلومات صحة الفم أقرب إليك وأسهل في الوصول.'));document.querySelector('#cofoundersHeading').textContent=t('CO-FOUNDERS','المؤسسان');
 set('.about-foot',`<span>${t('Made with care and a lot of curiosity.','صُنع بعناية وكثير من الشغف والفضول.')}</span><span>${t('THE BUE DENTAL HYGIENE PROJECT · 2026','مشروع صحة الأسنان بالجامعة البريطانية · ٢٠٢٦')}</span>`);
 set('.footer>span',t('A softer place to start caring for your smile.','مساحة ودودة لتبدأ العناية بابتسامتك.'));set('.footer>a:last-child',t('Back to top','العودة إلى الأعلى'));
-renderQuestions();renderBlogs();renderPeople();renderDentists();if(searchWrap.classList.contains('open'))renderResults();}
+renderQuestions();renderBlogs();renderPeople();renderDentists();renderVideos();if(searchWrap.classList.contains('open'))renderResults();}
 document.querySelector('#languageToggle').addEventListener('click',()=>{currentLang=currentLang==='ar'?'en':'ar';localStorage.setItem('siteLanguage',currentLang);window.currentLanguage=currentLang;applyLanguage()});document.querySelector('.nav-links').addEventListener('click',e=>{if(e.target.closest('a'))closeMobileMenu()});window.currentLanguage=currentLang;applyLanguage();
 document.querySelector('#adminAccess').addEventListener('click',()=>{window.location.href='admin.html'});

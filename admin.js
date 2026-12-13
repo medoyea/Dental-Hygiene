@@ -7,6 +7,7 @@ let passwordRecoveryActive=false;
 let savedFaqs=[];
 let savedBlogs=[];
 let savedDentists=[];
+let savedVideos=[];
 const formData=form=>Object.fromEntries(new FormData(form).entries());
 const notice=document.querySelector('#adminNotice');
 const t=(en,ar)=>language==='ar'?ar:en;
@@ -43,18 +44,21 @@ function renderList(selector,items,type){
   items.forEach(item=>{const row=document.createElement('div');row.className='saved-item';const title=document.createElement('span');title.className='saved-item-title';title.textContent=language==='ar'?(item.title_ar||item.title_en):(item.title_en||item.title_ar);const remove=document.createElement('button');remove.type='button';remove.className='delete-item';remove.dataset.type=type;remove.dataset.id=item.id;remove.textContent=t('Delete','حذف');row.append(title,remove);root.append(row)})
 }
 async function renderSaved(){
-  const [faqResult,blogResult,dentistResult]=await Promise.all([
+  const [faqResult,blogResult,dentistResult,videoResult]=await Promise.all([
     supabase.from('faqs').select('id,question_en,question_ar,status').order('created_at',{ascending:false}),
     supabase.from('blogs').select('id,title_en,title_ar,status').order('created_at',{ascending:false}),
-    supabase.from('dentists').select('id,clinic_name_en,clinic_name_ar,status').order('created_at',{ascending:false})
+    supabase.from('dentists').select('id,clinic_name_en,clinic_name_ar,status').order('created_at',{ascending:false}),
+    supabase.from('videos').select('id,title_en,title_ar,status').order('created_at',{ascending:false})
   ]);
   if(faqResult.error||blogResult.error||dentistResult.error){notify(t('Could not load content. Check that the FAQs, blogs, and dentists tables and policies are configured.','تعذّر تحميل المحتوى. تحقق من إعداد جداول الأسئلة والمقالات وأطباء الأسنان وسياسات الوصول.'));console.error(faqResult.error||blogResult.error||dentistResult.error);return}
-  savedFaqs=faqResult.data;savedBlogs=blogResult.data;savedDentists=dentistResult.data;
+  savedFaqs=faqResult.data;savedBlogs=blogResult.data;savedDentists=dentistResult.data;savedVideos=videoResult.error?[]:videoResult.data;
+  if(videoResult.error)console.info('Videos are not available yet. Run supabase-video-schema.sql to enable them.',videoResult.error.message);
   document.querySelector('#faqCount').textContent=savedFaqs.length;document.querySelector('#blogCount').textContent=savedBlogs.length;
-  document.querySelector('#dentistCount').textContent=savedDentists.length;
+  document.querySelector('#dentistCount').textContent=savedDentists.length;document.querySelector('#videoCount').textContent=savedVideos.length;
   renderList('#savedFaqs',savedFaqs.map(row=>({...row,title_en:row.question_en,title_ar:row.question_ar})),'faq');
   renderList('#savedBlogs',savedBlogs,'blog');
   renderList('#savedDentists',savedDentists.map(row=>({...row,title_en:row.clinic_name_en,title_ar:row.clinic_name_ar})),'dentist');
+  renderList('#savedVideos',savedVideos,'video');
 }
 function openEditorPanel(name){const tab=[...document.querySelectorAll('.editor-tab')].find(item=>item.dataset.panel===name);const panel=document.querySelector(`[data-panel-content="${name}"]`);if(!tab||!panel)return;document.querySelectorAll('.editor-tab').forEach(item=>{const active=item===tab;item.classList.toggle('active',active);item.setAttribute('aria-selected',String(active))});document.querySelectorAll('[data-panel-content]').forEach(item=>{item.hidden=item!==panel});panel.querySelector('input,textarea')?.focus({preventScroll:true})}
 document.querySelectorAll('.editor-tab').forEach(tab=>tab.addEventListener('click',event=>{event.preventDefault();openEditorPanel(tab.dataset.panel)}));
@@ -70,6 +74,15 @@ document.querySelector('#blogForm').addEventListener('submit',async event=>{
   const {error}=await supabase.from('blogs').insert({title_en:data.title.trim(),title_ar:data.titleAr.trim(),author_en:data.author.trim(),author_ar:data.authorAr.trim(),category_en:data.category.trim(),category_ar:data.categoryAr.trim(),excerpt_en:data.desc.trim(),excerpt_ar:data.descAr.trim(),body_en:data.body.trim(),body_ar:data.bodyAr.trim(),read_time:'5 MIN READ',status:'published',created_by:signedInUser.id});
   button.disabled=false;if(error){console.error(error);notify(t('Blog could not be saved. Check your table columns and RLS policies.','تعذّر حفظ المقال. تحقق من أعمدة الجدول وسياسات الوصول.'));return}
   form.reset();await renderSaved();notify(t('Blog published to the shared website.','نُشر المقال على الموقع المشترك.'));
+});
+document.querySelector('#videoForm').addEventListener('submit',async event=>{
+  event.preventDefault();if(!signedInUser)return;const form=event.currentTarget,data=formData(form),button=form.querySelector('[type="submit"]');button.disabled=true;
+  const validateHttpUrl=value=>{try{const url=new URL(value);return ['https:','http:'].includes(url.protocol)?url.href:null}catch{return null}};
+  const videoUrl=validateHttpUrl(data.videoUrl.trim()),thumbnailUrl=data.thumbnailUrl.trim()?validateHttpUrl(data.thumbnailUrl.trim()):null;
+  if(!videoUrl|| (data.thumbnailUrl.trim()&&!thumbnailUrl)){button.disabled=false;notify(t('Enter valid http or https links for the video and thumbnail.','أدخل روابط صحيحة تبدأ بـ http أو https للفيديو وصورة الغلاف.'));return}
+  const {error}=await supabase.from('videos').insert({title_en:data.videoTitleEn.trim(),title_ar:data.videoTitleAr.trim(),description_en:data.videoDescriptionEn.trim(),description_ar:data.videoDescriptionAr.trim(),category_en:data.videoCategoryEn.trim(),category_ar:data.videoCategoryAr.trim(),video_url:videoUrl,thumbnail_url:thumbnailUrl,status:data.videoStatus,created_by:signedInUser.id});button.disabled=false;
+  if(error){console.error(error);notify(t('Video could not be saved. Run supabase-video-schema.sql in your Supabase SQL Editor first.','تعذّر حفظ الفيديو. شغّل ملف supabase-video-schema.sql في محرر SQL على Supabase أولًا.'));return}
+  form.reset();await renderSaved();notify(t('Video saved to the website.','تم حفظ الفيديو على الموقع.'));
 });
 const dentistForm=document.querySelector('#dentistForm');
 const mapCoordinatesFromUrl=value=>{
@@ -103,7 +116,7 @@ dentistForm.addEventListener('submit',async event=>{
   if(error){console.error(error);notify(t('Dentist listing could not be saved. Check that the dentists table and its policies are installed.','تعذّر حفظ العيادة. تحقق من تثبيت جدول أطباء الأسنان وسياساته.'));return}
   form.reset();document.querySelector('#mapCoordinateNote').textContent=t('Coordinates will be extracted from supported Google Maps links, or you can enter them manually. Short links may not contain coordinates.','ستُستخرج الإحداثيات من روابط خرائط Google المدعومة، ويمكنك إدخالها يدويًا. قد لا تحتوي الروابط المختصرة على إحداثيات.');await renderSaved();notify(t('Dentist listing saved.','تم حفظ بيانات العيادة.'));
 });
-document.querySelector('.saved-card').addEventListener('click',async event=>{const button=event.target.closest('.delete-item');if(!button||!signedInUser)return;const table={faq:'faqs',blog:'blogs',dentist:'dentists'}[button.dataset.type];const {error}=await supabase.from(table).delete().eq('id',button.dataset.id);if(error){console.error(error);notify(t('Entry could not be deleted.','تعذّر حذف المحتوى.'));return}await renderSaved();notify(t('Entry deleted.','تم حذف المحتوى.'))});
+document.querySelector('.saved-card').addEventListener('click',async event=>{const button=event.target.closest('.delete-item');if(!button||!signedInUser)return;const table={faq:'faqs',blog:'blogs',dentist:'dentists',video:'videos'}[button.dataset.type];const {error}=await supabase.from(table).delete().eq('id',button.dataset.id);if(error){console.error(error);notify(t('Entry could not be deleted.','تعذّر حذف المحتوى.'));return}await renderSaved();notify(t('Entry deleted.','تم حذف المحتوى.'))});
 document.querySelector('#refreshList').addEventListener('click',renderSaved);
 const translationFields={faq:{en:['title','tags','prompt','answer'],ar:['titleAr','tagsAr','promptAr','answerAr']},blog:{en:['title','category','desc','body'],ar:['titleAr','categoryAr','descAr','bodyAr']}};
 document.querySelectorAll('.translate-button').forEach(button=>button.addEventListener('click',async()=>{
@@ -133,7 +146,7 @@ document.querySelectorAll('.translate-button').forEach(button=>button.addEventLi
   }
   finally{button.disabled=false;button.textContent=t('Translate missing fields','ترجمة الحقول الفارغة')}
 }));
-document.querySelector('#adminLanguage').addEventListener('click',()=>{language=language==='ar'?'en':'ar';localStorage.setItem('siteLanguage',language);window.currentLanguage=language;applyLanguage();updateWelcome();if(signedInUser)renderList('#savedDentists',savedDentists.map(row=>({...row,title_en:row.clinic_name_en,title_ar:row.clinic_name_ar})),'dentist')});
+document.querySelector('#adminLanguage').addEventListener('click',()=>{language=language==='ar'?'en':'ar';localStorage.setItem('siteLanguage',language);window.currentLanguage=language;applyLanguage();updateWelcome();if(signedInUser){renderList('#savedDentists',savedDentists.map(row=>({...row,title_en:row.clinic_name_en,title_ar:row.clinic_name_ar})),'dentist');renderList('#savedVideos',savedVideos,'video')}});
 document.querySelector('#adminForgotPassword').addEventListener('click',async()=>{loginError.textContent='';const email=document.querySelector('#adminEmail').value.trim();if(!email){loginError.textContent=t('Enter your account email first.','أدخل البريد الإلكتروني لحسابك أولًا.');document.querySelector('#adminEmail').focus();return}const button=document.querySelector('#adminForgotPassword');button.disabled=true;const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:`${window.location.origin}/admin.html`});button.disabled=false;if(error){console.error(error);loginError.textContent=t('Could not send the reset email. Check the Supabase redirect URL settings and try again.','تعذّر إرسال رسالة إعادة التعيين. تحقق من إعدادات روابط إعادة التوجيه في Supabase وحاول مجددًا.');return}loginError.textContent=t('If that account exists, a password reset link is on its way. Check your inbox.','إذا كان الحساب موجودًا، فستصلك رسالة إعادة تعيين. تحقق من بريدك.');});
 loginForm.addEventListener('submit',async event=>{event.preventDefault();loginError.textContent='';const data=formData(loginForm);const submit=loginForm.querySelector('[type="submit"]');submit.disabled=true;const {data:result,error}=await supabase.auth.signInWithPassword({email:data.email.trim(),password:data.password});submit.disabled=false;if(error){loginError.textContent=t('Sign-in failed. Check your email and password.','تعذّر تسجيل الدخول. تحقق من البريد الإلكتروني وكلمة المرور.');return}loginForm.reset();setSignedIn(result.user)});
 resetForm.addEventListener('submit',async event=>{event.preventDefault();resetError.textContent='';const data=formData(resetForm);if(data.password!==data.confirmPassword){resetError.textContent=t('The passwords do not match.','كلمتا المرور غير متطابقتين.');return}const submit=resetForm.querySelector('[type="submit"]');submit.disabled=true;const {error}=await supabase.auth.updateUser({password:data.password});submit.disabled=false;if(error){console.error(error);resetError.textContent=t('Could not update the password. The reset link may have expired; request a new one.','تعذّر تحديث كلمة المرور. ربما انتهت صلاحية الرابط؛ اطلب رابطًا جديدًا.');return}passwordRecoveryActive=false;resetForm.reset();await supabase.auth.signOut();setSignedIn(null);loginError.textContent=t('Password updated. Sign in with your new password.','تم تحديث كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.');});
