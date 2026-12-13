@@ -9,7 +9,7 @@ const videos=[];
 const posters=[];
 const universityLinks=[];
 let questionsExpanded=false;
-let postersExpanded=false;
+let visiblePosterCount=2;
 const initialFaqCount=6;
 const people=['Dr. Ziad Mahmoud','Dr. Omar Sameh','Dr. Yehia Tarek','Dr. Tarek Mohammed','Dr. Shreef Mohammed','Dr. Ranim Elhusseiny','Dr. Sara Mohammad','Dr. Nada Waleed','Dr. Nadine Ahmed','Dr. Najah Abdelfattah','Eng. Mohamed Ahmed','Eng. Shady Mohamed'];
 const peopleAr=['د. زياد محمود','د. عمر سامح','د. يحيى طارق','د. طارق محمد','د. شريف محمد','د. رنيم الحسيني','د. سارة محمد','د. ندى وليد','د. نادين أحمد','د. نجاح عبد الفتاح','م. محمد أحمد','م. شادي محمد'];
@@ -123,24 +123,20 @@ loadVideos();
 const posterStack=document.querySelector('#posterStack');
 const posterEmpty=document.querySelector('#posterEmpty');
 const posterMoreButton=document.querySelector('#posterMoreButton');
+function getPosterGroups(){const groups=[];const groupMap=new Map();posters.forEach(poster=>{const key=poster.group_id||`poster-${poster.id}`;let group=groupMap.get(key);if(!group){group={items:[]};groupMap.set(key,group);groups.push(group)}group.items.push(poster)});groups.forEach(group=>group.items.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)));return groups}
 function renderPosters(animateNew=false){
-  const ar=currentLang==='ar';const groups=[];const groupMap=new Map();
-  posters.forEach(poster=>{const key=poster.group_id||`poster-${poster.id}`;let group=groupMap.get(key);if(!group){group={items:[],order:poster.display_order||0};groupMap.set(key,group);groups.push(group)}group.items.push(poster)});
-  groups.forEach(group=>group.items.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)));
-  const visible=postersExpanded?groups:groups.slice(0,2);
+  const ar=currentLang==='ar';const groups=getPosterGroups();const visible=groups.slice(0,visiblePosterCount);
   posterStack.innerHTML=visible.map((group,index)=>{
     const first=group.items[0];const title=ar?(first.title_ar||first.title_en):(first.title_en||first.title_ar);
-    const description=ar?(first.description_ar||first.description_en):(first.description_en||first.description_ar);
-    const imageMarkup=group.items.map((poster,versionIndex)=>{const image=safeExternalUrl(poster.image_url);if(!image)return '';const alt=title||t('Dental health poster','ملصق توعوي لصحة الفم والأسنان');return group.items.length>1?`<div class="poster-version"><img src="${escapeHtml(image)}" alt="${escapeHtml(alt)} · ${t('version','نسخة')} ${versionIndex+1}" loading="lazy"><span>${t('Version','النسخة')} ${versionIndex+1}</span></div>`:`<img src="${escapeHtml(image)}" alt="${escapeHtml(alt)}" loading="lazy">`}).join('');
-    const caption=description?`<div class="poster-card-copy">${title?`<h3>${escapeHtml(title)}</h3>`:''}<p>${escapeHtml(description)}</p></div>`:'';
-    const media=group.items.length>1?`<div class="poster-versions">${imageMarkup}</div>`:imageMarkup;
-    const groupLabel=group.items.length>1?t(`${group.items.length} versions of the same poster`,group.items.length===2?'نسختان من الملصق نفسه':'ثلاث نسخ من الملصق نفسه'):'';
-    return `<article class="poster-card${animateNew&&index>=2?' poster-card-enter':''}">${media}${groupLabel?`<div class="poster-group-label">${groupLabel}</div>`:''}${caption}</article>`;
+    const image=safeExternalUrl(first.image_url);if(!image)return '';
+    const preview=`<button class="poster-preview-button" type="button" data-poster-ids="${group.items.map(item=>escapeHtml(item.id)).join(',')}" aria-label="${escapeHtml(t('Open poster preview','افتح معاينة الملصق'))}"><img src="${escapeHtml(image)}" alt="${escapeHtml(title||t('Poster preview','معاينة ملصق'))}" loading="lazy">${group.items.length>1?`<span class="poster-preview-count">${group.items.length} ${t('versions','نسخ')}</span>`:''}<span class="poster-title-bar" aria-hidden="true"></span></button>`;
+    return `<article class="poster-card${animateNew&&index>=visiblePosterCount-10?' poster-card-enter':''}">${preview}</article>`;
   }).join('');
   posterEmpty.hidden=groups.length>0;posterEmpty.textContent=t('Posters and resources will appear here.','ستظهر الملصقات والمواد التوعوية هنا.');
-  posterMoreButton.hidden=groups.length<=2;posterMoreButton.setAttribute('aria-expanded',String(postersExpanded));posterMoreButton.textContent=postersExpanded?t('Show fewer posters','عرض ملصقات أقل'):t('Show more posters','عرض المزيد من الملصقات');
+  const remaining=Math.max(0,groups.length-visiblePosterCount);posterMoreButton.hidden=remaining<=0;posterMoreButton.setAttribute('aria-expanded',String(visiblePosterCount>2));posterMoreButton.textContent=remaining<=10?t(`Show ${remaining} more poster${remaining===1?'':'s'}`,`عرض ${remaining} ملصق إضافي`):t('Show 10 more posters','عرض ١٠ ملصقات إضافية');
 }
-posterMoreButton.addEventListener('click',()=>{postersExpanded=!postersExpanded;renderPosters(postersExpanded)});
+posterMoreButton.addEventListener('click',()=>{visiblePosterCount+=10;renderPosters(true)});
+posterStack.addEventListener('click',event=>{const button=event.target.closest('.poster-preview-button');if(!button)return;const ids=new Set(button.dataset.posterIds.split(','));const group=getPosterGroups().find(item=>item.items.some(poster=>ids.has(poster.id)));if(!group)return;const first=group.items[0];const ar=currentLang==='ar';const title=ar?(first.title_ar||first.title_en):(first.title_en||first.title_ar);const description=ar?(first.description_ar||first.description_en):(first.description_en||first.description_ar);const dialog=document.querySelector('#posterDialog');document.querySelector('#posterDialogTitle').textContent=title||t('Poster preview','معاينة الملصق');const imageList=document.querySelector('#posterDialogImages');imageList.replaceChildren();group.items.forEach((poster,index)=>{const image=safeExternalUrl(poster.image_url);if(!image)return;const figure=document.createElement('figure');figure.className='poster-dialog-figure';const img=document.createElement('img');img.src=image;img.alt=title||t('Dental health poster','ملصق توعوي لصحة الفم والأسنان');const caption=document.createElement('figcaption');if(group.items.length>1)caption.textContent=t(`Version ${index+1}`,`النسخة ${index+1}`);figure.append(img);if(caption.textContent)figure.append(caption);imageList.append(figure)});document.querySelector('#posterDialogDescription').textContent=description||'';dialog.showModal()});
 function renderUniversityLinks(){
   const list=document.querySelector('#universityLinksList');const empty=document.querySelector('#universityLinksEmpty');
   list.innerHTML=universityLinks.map(link=>{const url=safeExternalUrl(link.url);if(!url)return '';const label=currentLang==='ar'?(link.label_ar||link.label_en):(link.label_en||link.label_ar);return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}<span aria-hidden="true">↗</span></a>`}).join('');

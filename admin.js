@@ -45,15 +45,17 @@ function renderList(selector,items,type){
   if(!items.length){const empty=document.createElement('div');empty.className='saved-empty';empty.textContent=t('Nothing added yet.','لا توجد إضافات حتى الآن.');root.append(empty);return}
   items.forEach(item=>{const row=document.createElement('div');row.className='saved-item';if(type==='poster'){const select=document.createElement('input');select.type='checkbox';select.className='poster-select';select.dataset.id=item.id;select.setAttribute('aria-label',t('Select poster image','حدد صورة الملصق'));row.append(select);if(item.image_url){const preview=document.createElement('img');preview.className='poster-list-thumbnail';preview.src=item.image_url;preview.alt='';preview.loading='lazy';row.append(preview)}}const title=document.createElement('span');title.className='saved-item-title';title.textContent=type==='poster'?t(item.group_id?'Grouped poster image':'Poster image',item.group_id?'صورة ضمن مجموعة':'صورة ملصق'):(language==='ar'?(item.title_ar||item.title_en):(item.title_en||item.title_ar));const remove=document.createElement('button');remove.type='button';remove.className='delete-item';remove.dataset.type=type;remove.dataset.id=item.id;remove.textContent=t('Delete','حذف');row.append(title,remove);root.append(row)})
 }
-function selectedPosterIds(){return [...document.querySelectorAll('#savedPosters .poster-select:checked')].map(input=>input.dataset.id)}
+function selectedPosterIds(){return [...document.querySelectorAll('#savedPosters .poster-select:checked')].flatMap(input=>input.dataset.ids.split(','))}
 function updatePosterSelectionControls(){const ids=selectedPosterIds();const groupButton=document.querySelector('#groupSavedPosters');const ungroupButton=document.querySelector('#ungroupSavedPosters');const status=document.querySelector('#posterGroupSelectionStatus');groupButton.disabled=ids.length<2||ids.length>3;ungroupButton.disabled=!ids.some(id=>savedPosters.find(poster=>poster.id===id)?.group_id);status.textContent=ids.length?t(`${ids.length} poster image(s) selected. Select 2 or 3 to group them.`, `تم تحديد ${ids.length} صورة. اختر صورتين أو ثلاثًا لتجميعها.`):t('Select 2 or 3 uploaded images to group them.','حدد صورتين أو ثلاث صور مرفوعة لتجميعها.')}
+function posterGroups(){const groups=new Map();savedPosters.forEach(poster=>{const key=poster.group_id||`single-${poster.id}`;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(poster)});return [...groups.values()].map(items=>items.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)))}
+function renderPosterGroups(){const root=document.querySelector('#savedPosters');root.replaceChildren();const groups=posterGroups();if(!groups.length){const empty=document.createElement('div');empty.className='saved-empty';empty.textContent=t('Nothing added yet.','لا توجد إضافات حتى الآن.');root.append(empty);return}groups.forEach(items=>{const card=document.createElement('div');card.className='saved-poster-tile';const select=document.createElement('input');select.type='checkbox';select.className='poster-select';select.dataset.ids=items.map(item=>item.id).join(',');select.setAttribute('aria-label',t('Select this poster or grouped set','حدد هذا الملصق أو المجموعة'));const open=document.createElement('button');open.type='button';open.className='saved-poster-open';open.dataset.ids=select.dataset.ids;const preview=document.createElement('img');preview.src=items[0].image_url;preview.alt='';preview.loading='lazy';const count=document.createElement('span');count.className='saved-poster-count';count.textContent=t(items.length===1?'1 image':`${items.length} images`,items.length===1?'صورة واحدة':`${items.length} صور`);open.append(preview,count);card.append(select,open);root.append(card)})}
 async function renderSaved(){
   const [faqResult,blogResult,dentistResult,videoResult,posterResult,universityLinkResult]=await Promise.all([
     supabase.from('faqs').select('id,question_en,question_ar,status').order('created_at',{ascending:false}),
     supabase.from('blogs').select('id,title_en,title_ar,status').order('created_at',{ascending:false}),
     supabase.from('dentists').select('id,clinic_name_en,clinic_name_ar,status').order('created_at',{ascending:false}),
     supabase.from('videos').select('id,title_en,title_ar,status').order('created_at',{ascending:false}),
-    supabase.from('posters').select('id,title_en,title_ar,image_path,image_url,status,group_id,display_order').order('display_order').order('created_at',{ascending:false}),
+    supabase.from('posters').select('id,title_en,title_ar,image_path,image_url,status,group_id,display_order,created_at').order('display_order').order('created_at',{ascending:false}),
     supabase.from('university_links').select('id,label_en,label_ar,status').order('display_order').order('created_at')
   ]);
   if(faqResult.error||blogResult.error||dentistResult.error){notify(t('Could not load content. Check that the FAQs, blogs, and dentists tables and policies are configured.','تعذّر تحميل المحتوى. تحقق من إعداد جداول الأسئلة والمقالات وأطباء الأسنان وسياسات الوصول.'));console.error(faqResult.error||blogResult.error||dentistResult.error);return}
@@ -67,11 +69,12 @@ async function renderSaved(){
   renderList('#savedBlogs',savedBlogs,'blog');
   renderList('#savedDentists',savedDentists.map(row=>({...row,title_en:row.clinic_name_en,title_ar:row.clinic_name_ar})),'dentist');
   renderList('#savedVideos',savedVideos,'video');
-  renderList('#savedPosters',savedPosters,'poster');
+  renderPosterGroups();
   updatePosterSelectionControls();
   renderList('#savedUniversityLinks',savedUniversityLinks.map(row=>({...row,title_en:row.label_en,title_ar:row.label_ar})),'universityLink');
 }
 document.querySelector('#savedPosters').addEventListener('change',updatePosterSelectionControls);
+document.querySelector('#savedPosters').addEventListener('click',event=>{const button=event.target.closest('.saved-poster-open');if(!button)return;const ids=new Set(button.dataset.ids.split(','));const items=posterGroups().find(group=>group.some(poster=>ids.has(poster.id)))||[];const dialog=document.querySelector('#savedPosterDialog');const heading=document.querySelector('#savedPosterDialogHeading');const imageGrid=document.querySelector('#savedPosterDialogImages');heading.textContent=items.length>1?t(`${items.length} versions of this poster`,`نسخ الملصق (${items.length})`):t('Poster image','صورة الملصق');imageGrid.replaceChildren();items.forEach((poster,index)=>{const figure=document.createElement('figure');figure.className='saved-poster-preview';const image=document.createElement('img');image.src=poster.image_url;image.alt=t(`Poster version ${index+1}`,`نسخة الملصق ${index+1}`);const caption=document.createElement('figcaption');caption.textContent=items.length>1?t(`Version ${index+1}`,`النسخة ${index+1}`):t('Poster image','صورة الملصق');const remove=document.createElement('button');remove.type='button';remove.className='delete-item';remove.dataset.type='poster';remove.dataset.id=poster.id;remove.textContent=t('Delete image','حذف الصورة');figure.append(image,caption,remove);imageGrid.append(figure)});dialog.showModal()});
 document.querySelector('#adminLanguage').addEventListener('click',()=>window.setTimeout(updatePosterSelectionControls,0));
 document.querySelector('#groupSavedPosters').addEventListener('click',async()=>{
   if(!signedInUser)return;const ids=selectedPosterIds();if(ids.length<2||ids.length>3){notify(t('Select two or three poster images first.','حدد صورتين أو ثلاث صور أولًا.'));return}
@@ -116,13 +119,19 @@ document.querySelector('#videoForm').addEventListener('submit',async event=>{
 });
 const posterForm=document.querySelector('#posterForm');
 const posterFiles=posterForm.elements.posterImages;
+const posterImageFiles=posterForm.elements.posterImageFiles;
 const posterDropzone=document.querySelector('#posterDropzone');
 const posterFileStatus=document.querySelector('#posterFileStatus');
 const allowedPosterTypes=['image/jpeg','image/png','image/webp'];
-function showPosterFileCount(){const count=[...posterFiles.files].filter(file=>allowedPosterTypes.includes(file.type)).length;const button=posterForm.querySelector('[type="submit"]');button.disabled=count===0;button.textContent=count?t(`Upload ${count} poster${count===1?'':'s'}`,`ارفع ${count} ملصقًا`):t('Upload posters','رفع الملصقات');posterFileStatus.textContent=count?t(`${count} image${count===1?'':'s'} selected. Click the upload button below to start.`,`تم اختيار ${count} صورة. اضغط زر الرفع أدناه للبدء.`):t('No poster images selected yet.','لم يتم اختيار صور للملصقات بعد.')}
+const posterMimeByExtension={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'};
+function isPosterImage(file){const extension=file.name.split('.').pop().toLowerCase();return allowedPosterTypes.includes(file.type)||Object.hasOwn(posterMimeByExtension,extension)}
+let selectedPosterFiles=[];
+function showPosterFileCount(){const count=selectedPosterFiles.length;const button=posterForm.querySelector('[type="submit"]');button.disabled=count===0;button.textContent=count?t(`Upload ${count} poster${count===1?'':'s'}`,`ارفع ${count} ملصقًا`):t('Upload posters','رفع الملصقات');posterFileStatus.textContent=count?t(`${count} image${count===1?'':'s'} selected. Click the upload button below to start.`,`تم اختيار ${count} صورة. اضغط زر الرفع أدناه للبدء.`):t('No poster images selected yet.','لم يتم اختيار صور للملصقات بعد.')}
 document.querySelector('#adminLanguage').addEventListener('click',()=>window.setTimeout(showPosterFileCount,0));
 document.querySelector('#choosePosterFolder').addEventListener('click',()=>posterFiles.click());
-posterFiles.addEventListener('change',showPosterFileCount);
+document.querySelector('#choosePosterFiles').addEventListener('click',()=>posterImageFiles.click());
+const updateSelectedPosterFiles=event=>{selectedPosterFiles=[...event.currentTarget.files].filter(isPosterImage);showPosterFileCount()};
+posterFiles.addEventListener('change',updateSelectedPosterFiles);posterImageFiles.addEventListener('change',updateSelectedPosterFiles);
 posterDropzone.addEventListener('dragover',event=>{event.preventDefault();posterDropzone.classList.add('is-dragging')});
 posterDropzone.addEventListener('dragleave',event=>{if(!posterDropzone.contains(event.relatedTarget))posterDropzone.classList.remove('is-dragging')});
 async function filesFromDrop(dataTransfer){
@@ -131,30 +140,31 @@ async function filesFromDrop(dataTransfer){
   const entries=[...dataTransfer.items].map(item=>item.webkitGetAsEntry?.()).filter(Boolean);
   return entries.length?(await Promise.all(entries.map(entry=>entry.isFile?readEntry(entry):entry.isDirectory?readDirectory(entry):[]))).flat():[...dataTransfer.files];
 }
-posterDropzone.addEventListener('drop',async event=>{event.preventDefault();posterDropzone.classList.remove('is-dragging');const files=await filesFromDrop(event.dataTransfer);const transfer=new DataTransfer();files.filter(file=>allowedPosterTypes.includes(file.type)).forEach(file=>transfer.items.add(file));posterFiles.files=transfer.files;showPosterFileCount()});
+posterDropzone.addEventListener('drop',async event=>{event.preventDefault();posterDropzone.classList.remove('is-dragging');const files=await filesFromDrop(event.dataTransfer);selectedPosterFiles=files.filter(isPosterImage);showPosterFileCount()});
 posterForm.addEventListener('submit',async event=>{
   event.preventDefault();if(!signedInUser)return;const data=formData(posterForm),button=posterForm.querySelector('[type="submit"]');
-  const files=[...posterFiles.files].filter(file=>allowedPosterTypes.includes(file.type));
+  const files=selectedPosterFiles;
   if(!files.length){notify(t('Choose or drop a folder of poster images first.','اختر مجلد صور أو اسحبه إلى هنا أولًا.'));return}
   if(posterForm.elements.groupPosterPair.checked&&![2,3].includes(files.length)){notify(t('Select exactly two or three images to group them as versions.','اختر صورتين أو ثلاث صور لتجميعها كنسخ من ملصق واحد.'));return}
   if(files.some(file=>file.size>10*1024*1024)){notify(t('Every image must be no larger than 10 MB.','يجب ألا يتجاوز حجم أي صورة ١٠ ميجابايت.'));return}
-  button.disabled=true;let uploaded=0;const failedFiles=[];const firstOrder=Number(data.posterOrder)||0;const groupId=posterForm.elements.groupPosterPair.checked?crypto.randomUUID():null;
+  button.disabled=true;let uploaded=0;const failedFiles=[];let firstFailure='';const firstOrder=Number(data.posterOrder)||0;const groupId=posterForm.elements.groupPosterPair.checked?crypto.randomUUID():null;
   for(const [index,file] of files.entries()){
     posterFileStatus.textContent=t(`Uploading ${index+1} of ${files.length}: ${file.name}`,`جارٍ رفع ${index+1} من ${files.length}: ${file.name}`);
     try{
-      const extension=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'})[file.type];
+      const extension=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'})[file.type]||file.name.split('.').pop().toLowerCase();
+      const contentType=file.type||posterMimeByExtension[extension];
       const imagePath=`${signedInUser.id}/${crypto.randomUUID()}.${extension}`;
-      const {error:uploadError}=await supabase.storage.from('posters').upload(imagePath,file,{contentType:file.type,upsert:false});
-      if(uploadError){console.error('Poster image upload failed:',file.name,uploadError);failedFiles.push(file);continue}
+      const {error:uploadError}=await supabase.storage.from('posters').upload(imagePath,file,{contentType,upsert:false});
+      if(uploadError){console.error('Poster image upload failed:',file.name,uploadError);firstFailure||=`Storage upload: ${uploadError.message}`;failedFiles.push(file);continue}
       const imageUrl=supabase.storage.from('posters').getPublicUrl(imagePath).data.publicUrl;
       const {error}=await supabase.from('posters').insert({title_en:'',title_ar:'',description_en:data.posterDescriptionEn.trim(),description_ar:data.posterDescriptionAr.trim(),group_id:groupId,image_url:imageUrl,image_path:imagePath,display_order:firstOrder+(groupId?0:index),status:data.posterStatus,created_by:signedInUser.id});
-      if(error){await supabase.storage.from('posters').remove([imagePath]);console.error('Poster details could not be saved:',file.name,error);failedFiles.push(file);continue}
+      if(error){await supabase.storage.from('posters').remove([imagePath]);console.error('Poster details could not be saved:',file.name,error);firstFailure||=`Poster database insert: ${error.message}`;failedFiles.push(file);continue}
       uploaded++;
-    }catch(error){console.error('Poster image upload threw an error:',file.name,error);failedFiles.push(file)}
+    }catch(error){console.error('Poster image upload threw an error:',file.name,error);firstFailure||=`${error.name||'Upload error'}: ${error.message||error}`;failedFiles.push(file)}
   }
   button.disabled=false;
-  if(failedFiles.length){const transfer=new DataTransfer();failedFiles.forEach(file=>transfer.items.add(file));posterFiles.files=transfer.files;if(groupId)posterForm.elements.groupPosterPair.checked=false;showPosterFileCount();posterFileStatus.textContent=t(`${uploaded} uploaded; ${failedFiles.length} failed. The failed images are still selected so you can retry.`,`تم رفع ${uploaded} صورة وتعذّر رفع ${failedFiles.length}. الصور التي لم تُرفع ما زالت محددة ويمكنك إعادة المحاولة.`);await renderSaved();notify(t(`${uploaded} poster(s) uploaded; ${failedFiles.length} failed.`,`تم رفع ${uploaded} ملصق وتعذّر رفع ${failedFiles.length}.`));return}
-  posterForm.reset();showPosterFileCount();await renderSaved();notify(t(`${uploaded} poster(s) uploaded to the website.`,`تم رفع ${uploaded} ملصقًا إلى الموقع.`));
+  if(failedFiles.length){selectedPosterFiles=failedFiles;posterFiles.value='';posterImageFiles.value='';if(groupId)posterForm.elements.groupPosterPair.checked=false;showPosterFileCount();const summary=t(`${uploaded} uploaded; ${failedFiles.length} failed. The failed images are still selected so you can retry.`,`تم رفع ${uploaded} صورة وتعذّر رفع ${failedFiles.length}. الصور التي لم تُرفع ما زالت محددة ويمكنك إعادة المحاولة.`);posterFileStatus.textContent=`${summary}${firstFailure?` ${t('Details:','التفاصيل:')} ${firstFailure}`:''}`;await renderSaved();notify(`${t(`${uploaded} poster(s) uploaded; ${failedFiles.length} failed.`,`تم رفع ${uploaded} ملصق وتعذّر رفع ${failedFiles.length}.`)}${firstFailure?` ${firstFailure}`:''}`);return}
+  posterForm.reset();selectedPosterFiles=[];showPosterFileCount();await renderSaved();notify(t(`${uploaded} poster(s) uploaded to the website.`,`تم رفع ${uploaded} ملصقًا إلى الموقع.`));
 });
 document.querySelector('#universityLinkForm').addEventListener('submit',async event=>{
   event.preventDefault();if(!signedInUser)return;const form=event.currentTarget,data=formData(form),button=form.querySelector('[type="submit"]');
@@ -196,7 +206,14 @@ dentistForm.addEventListener('submit',async event=>{
   if(error){console.error(error);notify(t('Dentist listing could not be saved. Check that the dentists table and its policies are installed.','تعذّر حفظ العيادة. تحقق من تثبيت جدول أطباء الأسنان وسياساته.'));return}
   form.reset();document.querySelector('#mapCoordinateNote').textContent=t('Coordinates will be extracted from supported Google Maps links, or you can enter them manually. Short links may not contain coordinates.','ستُستخرج الإحداثيات من روابط خرائط Google المدعومة، ويمكنك إدخالها يدويًا. قد لا تحتوي الروابط المختصرة على إحداثيات.');await renderSaved();notify(t('Dentist listing saved.','تم حفظ بيانات العيادة.'));
 });
-document.querySelector('.saved-card').addEventListener('click',async event=>{const button=event.target.closest('.delete-item');if(!button||!signedInUser)return;const type=button.dataset.type;const table={faq:'faqs',blog:'blogs',dentist:'dentists',video:'videos',poster:'posters',universityLink:'university_links'}[type];if(type==='poster'){const poster=savedPosters.find(item=>item.id===button.dataset.id);if(poster?.image_path){const {error:storageError}=await supabase.storage.from('posters').remove([poster.image_path]);if(storageError){console.error(storageError);notify(t('Poster image could not be removed from storage.','تعذّر حذف صورة الملصق من التخزين.'));return}}}const {error}=await supabase.from(table).delete().eq('id',button.dataset.id);if(error){console.error(error);notify(t('Entry could not be deleted.','تعذّر حذف المحتوى.'));return}await renderSaved();notify(t('Entry deleted.','تم حذف المحتوى.'))});
+document.querySelector('.saved-card').addEventListener('click',async event=>{
+  const button=event.target.closest('.delete-item');if(!button||!signedInUser)return;
+  const type=button.dataset.type;const table={faq:'faqs',blog:'blogs',dentist:'dentists',video:'videos',poster:'posters',universityLink:'university_links'}[type];
+  if(type==='poster'){const poster=savedPosters.find(item=>item.id===button.dataset.id);if(poster?.image_path){const {error:storageError}=await supabase.storage.from('posters').remove([poster.image_path]);if(storageError){console.error(storageError);notify(t('Poster image could not be removed from storage.','تعذّر حذف صورة الملصق من التخزين.'));return}}}
+  const {error}=await supabase.from(table).delete().eq('id',button.dataset.id);if(error){console.error(error);notify(t('Entry could not be deleted.','تعذّر حذف المحتوى.'));return}
+  if(type==='poster'&&button.closest('#savedPosterDialog'))document.querySelector('#savedPosterDialog').close();
+  await renderSaved();notify(t('Entry deleted.','تم حذف المحتوى.'))
+});
 document.querySelector('#refreshList').addEventListener('click',renderSaved);
 const translationFields={faq:{en:['title','tags','prompt','answer'],ar:['titleAr','tagsAr','promptAr','answerAr']},blog:{en:['title','category','desc','body'],ar:['titleAr','categoryAr','descAr','bodyAr']}};
 document.querySelectorAll('.translate-button').forEach(button=>button.addEventListener('click',async()=>{
@@ -226,7 +243,7 @@ document.querySelectorAll('.translate-button').forEach(button=>button.addEventLi
   }
   finally{button.disabled=false;button.textContent=t('Translate missing fields','ترجمة الحقول الفارغة')}
 }));
-document.querySelector('#adminLanguage').addEventListener('click',()=>{language=language==='ar'?'en':'ar';localStorage.setItem('siteLanguage',language);window.currentLanguage=language;applyLanguage();updateWelcome();if(signedInUser){renderList('#savedDentists',savedDentists.map(row=>({...row,title_en:row.clinic_name_en,title_ar:row.clinic_name_ar})),'dentist');renderList('#savedVideos',savedVideos,'video');renderList('#savedPosters',savedPosters,'poster');renderList('#savedUniversityLinks',savedUniversityLinks.map(row=>({...row,title_en:row.label_en,title_ar:row.label_ar})),'universityLink')}});
+document.querySelector('#adminLanguage').addEventListener('click',()=>{language=language==='ar'?'en':'ar';localStorage.setItem('siteLanguage',language);window.currentLanguage=language;applyLanguage();updateWelcome();if(signedInUser){renderList('#savedDentists',savedDentists.map(row=>({...row,title_en:row.clinic_name_en,title_ar:row.clinic_name_ar})),'dentist');renderList('#savedVideos',savedVideos,'video');renderPosterGroups();renderList('#savedUniversityLinks',savedUniversityLinks.map(row=>({...row,title_en:row.label_en,title_ar:row.label_ar})),'universityLink');updatePosterSelectionControls()}});
 document.querySelector('#adminForgotPassword').addEventListener('click',async()=>{loginError.textContent='';const email=document.querySelector('#adminEmail').value.trim();if(!email){loginError.textContent=t('Enter your account email first.','أدخل البريد الإلكتروني لحسابك أولًا.');document.querySelector('#adminEmail').focus();return}const button=document.querySelector('#adminForgotPassword');button.disabled=true;const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:`${window.location.origin}/admin.html`});button.disabled=false;if(error){console.error(error);loginError.textContent=t('Could not send the reset email. Check the Supabase redirect URL settings and try again.','تعذّر إرسال رسالة إعادة التعيين. تحقق من إعدادات روابط إعادة التوجيه في Supabase وحاول مجددًا.');return}loginError.textContent=t('If that account exists, a password reset link is on its way. Check your inbox.','إذا كان الحساب موجودًا، فستصلك رسالة إعادة تعيين. تحقق من بريدك.');});
 loginForm.addEventListener('submit',async event=>{event.preventDefault();loginError.textContent='';const data=formData(loginForm);const submit=loginForm.querySelector('[type="submit"]');submit.disabled=true;const {data:result,error}=await supabase.auth.signInWithPassword({email:data.email.trim(),password:data.password});submit.disabled=false;if(error){loginError.textContent=t('Sign-in failed. Check your email and password.','تعذّر تسجيل الدخول. تحقق من البريد الإلكتروني وكلمة المرور.');return}loginForm.reset();setSignedIn(result.user)});
 resetForm.addEventListener('submit',async event=>{event.preventDefault();resetError.textContent='';const data=formData(resetForm);if(data.password!==data.confirmPassword){resetError.textContent=t('The passwords do not match.','كلمتا المرور غير متطابقتين.');return}const submit=resetForm.querySelector('[type="submit"]');submit.disabled=true;const {error}=await supabase.auth.updateUser({password:data.password});submit.disabled=false;if(error){console.error(error);resetError.textContent=t('Could not update the password. The reset link may have expired; request a new one.','تعذّر تحديث كلمة المرور. ربما انتهت صلاحية الرابط؛ اطلب رابطًا جديدًا.');return}passwordRecoveryActive=false;resetForm.reset();await supabase.auth.signOut();setSignedIn(null);loginError.textContent=t('Password updated. Sign in with your new password.','تم تحديث كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.');});
