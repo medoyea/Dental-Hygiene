@@ -43,15 +43,17 @@ function setSignedIn(user){
 function renderList(selector,items,type){
   const root=document.querySelector(selector);root.replaceChildren();
   if(!items.length){const empty=document.createElement('div');empty.className='saved-empty';empty.textContent=t('Nothing added yet.','لا توجد إضافات حتى الآن.');root.append(empty);return}
-  items.forEach(item=>{const row=document.createElement('div');row.className='saved-item';const title=document.createElement('span');title.className='saved-item-title';title.textContent=type==='poster'?t('Poster image', 'صورة ملصق'):(language==='ar'?(item.title_ar||item.title_en):(item.title_en||item.title_ar));const remove=document.createElement('button');remove.type='button';remove.className='delete-item';remove.dataset.type=type;remove.dataset.id=item.id;remove.textContent=t('Delete','حذف');row.append(title,remove);root.append(row)})
+  items.forEach(item=>{const row=document.createElement('div');row.className='saved-item';if(type==='poster'){const select=document.createElement('input');select.type='checkbox';select.className='poster-select';select.dataset.id=item.id;select.setAttribute('aria-label',t('Select poster image','حدد صورة الملصق'));row.append(select);if(item.image_url){const preview=document.createElement('img');preview.className='poster-list-thumbnail';preview.src=item.image_url;preview.alt='';preview.loading='lazy';row.append(preview)}}const title=document.createElement('span');title.className='saved-item-title';title.textContent=type==='poster'?t(item.group_id?'Grouped poster image':'Poster image',item.group_id?'صورة ضمن مجموعة':'صورة ملصق'):(language==='ar'?(item.title_ar||item.title_en):(item.title_en||item.title_ar));const remove=document.createElement('button');remove.type='button';remove.className='delete-item';remove.dataset.type=type;remove.dataset.id=item.id;remove.textContent=t('Delete','حذف');row.append(title,remove);root.append(row)})
 }
+function selectedPosterIds(){return [...document.querySelectorAll('#savedPosters .poster-select:checked')].map(input=>input.dataset.id)}
+function updatePosterSelectionControls(){const ids=selectedPosterIds();const groupButton=document.querySelector('#groupSavedPosters');const ungroupButton=document.querySelector('#ungroupSavedPosters');const status=document.querySelector('#posterGroupSelectionStatus');groupButton.disabled=ids.length<2||ids.length>3;ungroupButton.disabled=!ids.some(id=>savedPosters.find(poster=>poster.id===id)?.group_id);status.textContent=ids.length?t(`${ids.length} poster image(s) selected. Select 2 or 3 to group them.`, `تم تحديد ${ids.length} صورة. اختر صورتين أو ثلاثًا لتجميعها.`):t('Select 2 or 3 uploaded images to group them.','حدد صورتين أو ثلاث صور مرفوعة لتجميعها.')}
 async function renderSaved(){
   const [faqResult,blogResult,dentistResult,videoResult,posterResult,universityLinkResult]=await Promise.all([
     supabase.from('faqs').select('id,question_en,question_ar,status').order('created_at',{ascending:false}),
     supabase.from('blogs').select('id,title_en,title_ar,status').order('created_at',{ascending:false}),
     supabase.from('dentists').select('id,clinic_name_en,clinic_name_ar,status').order('created_at',{ascending:false}),
     supabase.from('videos').select('id,title_en,title_ar,status').order('created_at',{ascending:false}),
-    supabase.from('posters').select('id,title_en,title_ar,image_path,status').order('display_order').order('created_at',{ascending:false}),
+    supabase.from('posters').select('id,title_en,title_ar,image_path,image_url,status,group_id,display_order').order('display_order').order('created_at',{ascending:false}),
     supabase.from('university_links').select('id,label_en,label_ar,status').order('display_order').order('created_at')
   ]);
   if(faqResult.error||blogResult.error||dentistResult.error){notify(t('Could not load content. Check that the FAQs, blogs, and dentists tables and policies are configured.','تعذّر تحميل المحتوى. تحقق من إعداد جداول الأسئلة والمقالات وأطباء الأسنان وسياسات الوصول.'));console.error(faqResult.error||blogResult.error||dentistResult.error);return}
@@ -66,8 +68,28 @@ async function renderSaved(){
   renderList('#savedDentists',savedDentists.map(row=>({...row,title_en:row.clinic_name_en,title_ar:row.clinic_name_ar})),'dentist');
   renderList('#savedVideos',savedVideos,'video');
   renderList('#savedPosters',savedPosters,'poster');
+  updatePosterSelectionControls();
   renderList('#savedUniversityLinks',savedUniversityLinks.map(row=>({...row,title_en:row.label_en,title_ar:row.label_ar})),'universityLink');
 }
+document.querySelector('#savedPosters').addEventListener('change',updatePosterSelectionControls);
+document.querySelector('#adminLanguage').addEventListener('click',()=>window.setTimeout(updatePosterSelectionControls,0));
+document.querySelector('#groupSavedPosters').addEventListener('click',async()=>{
+  if(!signedInUser)return;const ids=selectedPosterIds();if(ids.length<2||ids.length>3){notify(t('Select two or three poster images first.','حدد صورتين أو ثلاث صور أولًا.'));return}
+  const selected=new Set(ids);const selectedItems=savedPosters.filter(poster=>selected.has(poster.id));
+  const oldGroups=new Set(selectedItems.map(poster=>poster.group_id).filter(Boolean));
+  for(const groupId of oldGroups){const complete=savedPosters.filter(poster=>poster.group_id===groupId).every(poster=>selected.has(poster.id));if(!complete){notify(t('Select every image in an existing group before regrouping it.','حدد كل الصور في المجموعة الحالية قبل إعادة تجميعها.'));return}}
+  const button=document.querySelector('#groupSavedPosters');button.disabled=true;const groupId=crypto.randomUUID();
+  const {error}=await supabase.from('posters').update({group_id:groupId,display_order:Math.min(...selectedItems.map(poster=>poster.display_order||0))}).in('id',ids);
+  if(error){console.error(error);notify(t('Could not group these images. Confirm the poster group_id column is set up in Supabase.','تعذّر تجميع الصور. تحقق من إعداد عمود group_id للملصقات في Supabase.'));updatePosterSelectionControls();return}
+  await renderSaved();notify(t('Poster images grouped together.','تم تجميع صور الملصق معًا.'));
+});
+document.querySelector('#ungroupSavedPosters').addEventListener('click',async()=>{
+  if(!signedInUser)return;const ids=selectedPosterIds().filter(id=>savedPosters.find(poster=>poster.id===id)?.group_id);if(!ids.length)return;
+  const button=document.querySelector('#ungroupSavedPosters');button.disabled=true;
+  const {error}=await supabase.from('posters').update({group_id:null}).in('id',ids);
+  if(error){console.error(error);notify(t('Could not separate the selected images.','تعذّر فصل الصور المحددة.'));updatePosterSelectionControls();return}
+  await renderSaved();notify(t('Selected images are now separate posters.','أصبحت الصور المحددة ملصقات منفصلة.'));
+});
 function openEditorPanel(name){const tab=[...document.querySelectorAll('.editor-tab')].find(item=>item.dataset.panel===name);const panel=document.querySelector(`[data-panel-content="${name}"]`);if(!tab||!panel)return;document.querySelectorAll('.editor-tab').forEach(item=>{const active=item===tab;item.classList.toggle('active',active);item.setAttribute('aria-selected',String(active))});document.querySelectorAll('[data-panel-content]').forEach(item=>{item.hidden=item!==panel});panel.querySelector('input,textarea')?.focus({preventScroll:true})}
 document.querySelectorAll('.editor-tab').forEach(tab=>tab.addEventListener('click',event=>{event.preventDefault();openEditorPanel(tab.dataset.panel)}));
 document.querySelector('#faqForm').addEventListener('submit',async event=>{
@@ -97,7 +119,7 @@ const posterFiles=posterForm.elements.posterImages;
 const posterDropzone=document.querySelector('#posterDropzone');
 const posterFileStatus=document.querySelector('#posterFileStatus');
 const allowedPosterTypes=['image/jpeg','image/png','image/webp'];
-function showPosterFileCount(){const count=[...posterFiles.files].filter(file=>allowedPosterTypes.includes(file.type)).length;posterFileStatus.textContent=count?t(`${count} image${count===1?'':'s'} selected.`,`تم اختيار ${count} صورة.`):t('No poster images selected yet.','لم يتم اختيار صور للملصقات بعد.')}
+function showPosterFileCount(){const count=[...posterFiles.files].filter(file=>allowedPosterTypes.includes(file.type)).length;const button=posterForm.querySelector('[type="submit"]');button.disabled=count===0;button.textContent=count?t(`Upload ${count} poster${count===1?'':'s'}`,`ارفع ${count} ملصقًا`):t('Upload posters','رفع الملصقات');posterFileStatus.textContent=count?t(`${count} image${count===1?'':'s'} selected. Click the upload button below to start.`,`تم اختيار ${count} صورة. اضغط زر الرفع أدناه للبدء.`):t('No poster images selected yet.','لم يتم اختيار صور للملصقات بعد.')}
 document.querySelector('#adminLanguage').addEventListener('click',()=>window.setTimeout(showPosterFileCount,0));
 document.querySelector('#choosePosterFolder').addEventListener('click',()=>posterFiles.click());
 posterFiles.addEventListener('change',showPosterFileCount);
@@ -116,20 +138,23 @@ posterForm.addEventListener('submit',async event=>{
   if(!files.length){notify(t('Choose or drop a folder of poster images first.','اختر مجلد صور أو اسحبه إلى هنا أولًا.'));return}
   if(posterForm.elements.groupPosterPair.checked&&![2,3].includes(files.length)){notify(t('Select exactly two or three images to group them as versions.','اختر صورتين أو ثلاث صور لتجميعها كنسخ من ملصق واحد.'));return}
   if(files.some(file=>file.size>10*1024*1024)){notify(t('Every image must be no larger than 10 MB.','يجب ألا يتجاوز حجم أي صورة ١٠ ميجابايت.'));return}
-  button.disabled=true;let uploaded=0;let failed=0;const firstOrder=Number(data.posterOrder)||0;const groupId=posterForm.elements.groupPosterPair.checked?crypto.randomUUID():null;
+  button.disabled=true;let uploaded=0;const failedFiles=[];const firstOrder=Number(data.posterOrder)||0;const groupId=posterForm.elements.groupPosterPair.checked?crypto.randomUUID():null;
   for(const [index,file] of files.entries()){
     posterFileStatus.textContent=t(`Uploading ${index+1} of ${files.length}: ${file.name}`,`جارٍ رفع ${index+1} من ${files.length}: ${file.name}`);
-    const extension=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'})[file.type];
-    const imagePath=`${signedInUser.id}/${crypto.randomUUID()}.${extension}`;
-    const {error:uploadError}=await supabase.storage.from('posters').upload(imagePath,file,{contentType:file.type,upsert:false});
-    if(uploadError){console.error('Poster image upload failed:',file.name,uploadError);failed++;continue}
-    const imageUrl=supabase.storage.from('posters').getPublicUrl(imagePath).data.publicUrl;
-    const {error}=await supabase.from('posters').insert({title_en:'',title_ar:'',description_en:data.posterDescriptionEn.trim(),description_ar:data.posterDescriptionAr.trim(),group_id:groupId,image_url:imageUrl,image_path:imagePath,display_order:firstOrder+(groupId?0:index),status:data.posterStatus,created_by:signedInUser.id});
-    if(error){await supabase.storage.from('posters').remove([imagePath]);console.error('Poster details could not be saved:',file.name,error);failed++;continue}
-    uploaded++;
+    try{
+      const extension=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'})[file.type];
+      const imagePath=`${signedInUser.id}/${crypto.randomUUID()}.${extension}`;
+      const {error:uploadError}=await supabase.storage.from('posters').upload(imagePath,file,{contentType:file.type,upsert:false});
+      if(uploadError){console.error('Poster image upload failed:',file.name,uploadError);failedFiles.push(file);continue}
+      const imageUrl=supabase.storage.from('posters').getPublicUrl(imagePath).data.publicUrl;
+      const {error}=await supabase.from('posters').insert({title_en:'',title_ar:'',description_en:data.posterDescriptionEn.trim(),description_ar:data.posterDescriptionAr.trim(),group_id:groupId,image_url:imageUrl,image_path:imagePath,display_order:firstOrder+(groupId?0:index),status:data.posterStatus,created_by:signedInUser.id});
+      if(error){await supabase.storage.from('posters').remove([imagePath]);console.error('Poster details could not be saved:',file.name,error);failedFiles.push(file);continue}
+      uploaded++;
+    }catch(error){console.error('Poster image upload threw an error:',file.name,error);failedFiles.push(file)}
   }
-  button.disabled=false;posterForm.reset();showPosterFileCount();await renderSaved();
-  notify(failed?t(`${uploaded} poster(s) uploaded; ${failed} failed. You can retry the failed images.`, `تم رفع ${uploaded} ملصقًا؛ تعذّر رفع ${failed}. يمكنك إعادة المحاولة للصور التي لم تُرفع.`):t(`${uploaded} poster(s) uploaded to the website.`, `تم رفع ${uploaded} ملصقًا إلى الموقع.`));
+  button.disabled=false;
+  if(failedFiles.length){const transfer=new DataTransfer();failedFiles.forEach(file=>transfer.items.add(file));posterFiles.files=transfer.files;if(groupId)posterForm.elements.groupPosterPair.checked=false;showPosterFileCount();posterFileStatus.textContent=t(`${uploaded} uploaded; ${failedFiles.length} failed. The failed images are still selected so you can retry.`,`تم رفع ${uploaded} صورة وتعذّر رفع ${failedFiles.length}. الصور التي لم تُرفع ما زالت محددة ويمكنك إعادة المحاولة.`);await renderSaved();notify(t(`${uploaded} poster(s) uploaded; ${failedFiles.length} failed.`,`تم رفع ${uploaded} ملصق وتعذّر رفع ${failedFiles.length}.`));return}
+  posterForm.reset();showPosterFileCount();await renderSaved();notify(t(`${uploaded} poster(s) uploaded to the website.`,`تم رفع ${uploaded} ملصقًا إلى الموقع.`));
 });
 document.querySelector('#universityLinkForm').addEventListener('submit',async event=>{
   event.preventDefault();if(!signedInUser)return;const form=event.currentTarget,data=formData(form),button=form.querySelector('[type="submit"]');
