@@ -6,7 +6,10 @@ const contributorPhotoUrl=filename=>contributorPhotoUrls[`./contributors/${filen
 
 const faqs=[];
 const videos=[];
+const posters=[];
+const universityLinks=[];
 let questionsExpanded=false;
+let postersExpanded=false;
 const initialFaqCount=6;
 const blogs=[
   {category:'EVERYDAY CARE',time:'5 MIN READ',title:'The tiny daily habits that make a big difference',desc:'A kinder, simpler approach to building a routine your smile will thank you for.',palette:'lilac',art:'tooth'},
@@ -129,6 +132,36 @@ async function loadVideos(){
   videos.push(...(data||[]));renderVideos();
 }
 loadVideos();
+const posterStack=document.querySelector('#posterStack');
+const posterEmpty=document.querySelector('#posterEmpty');
+const posterMoreButton=document.querySelector('#posterMoreButton');
+function renderPosters(animateNew=false){
+  const ar=currentLang==='ar';const visible=postersExpanded?posters:posters.slice(0,2);
+  posterStack.innerHTML=visible.map((poster,index)=>{
+    const title=ar?(poster.title_ar||poster.title_en):(poster.title_en||poster.title_ar);
+    const description=ar?(poster.description_ar||poster.description_en):(poster.description_en||poster.description_ar);
+    const image=safeExternalUrl(poster.image_url);if(!image)return '';
+    return `<article class="poster-card${animateNew&&index>=2?' poster-card-enter':''}"><img src="${escapeHtml(image)}" alt="${escapeHtml(title)}" loading="lazy"><div class="poster-card-copy"><h3>${escapeHtml(title)}</h3>${description?`<p>${escapeHtml(description)}</p>`:''}</div></article>`;
+  }).join('');
+  posterEmpty.hidden=posters.length>0;posterEmpty.textContent=t('Posters and resources will appear here.','ستظهر الملصقات والمواد التوعوية هنا.');
+  posterMoreButton.hidden=posters.length<=2;posterMoreButton.setAttribute('aria-expanded',String(postersExpanded));posterMoreButton.textContent=postersExpanded?t('Show fewer posters','عرض ملصقات أقل'):t('Show more posters','عرض المزيد من الملصقات');
+}
+posterMoreButton.addEventListener('click',()=>{postersExpanded=!postersExpanded;renderPosters(postersExpanded)});
+function renderUniversityLinks(){
+  const list=document.querySelector('#universityLinksList');const empty=document.querySelector('#universityLinksEmpty');
+  list.innerHTML=universityLinks.map(link=>{const url=safeExternalUrl(link.url);if(!url)return '';const label=currentLang==='ar'?(link.label_ar||link.label_en):(link.label_en||link.label_ar);return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}<span aria-hidden="true">↗</span></a>`}).join('');
+  empty.hidden=list.childElementCount>0;empty.textContent=t('University resources will be added here.','ستُضاف روابط موارد الجامعة هنا.');
+}
+async function loadPostersAndUniversityLinks(){
+  const [posterResult,linkResult]=await Promise.all([
+    supabase.from('posters').select('id,title_en,title_ar,description_en,description_ar,image_url,display_order,status').eq('status','published').order('display_order').order('created_at',{ascending:false}),
+    supabase.from('university_links').select('id,label_en,label_ar,url,display_order,status').eq('status','published').order('display_order').order('created_at')
+  ]);
+  if(posterResult.error)console.info('Poster library is not configured yet:',posterResult.error.message);else posters.push(...(posterResult.data||[]));
+  if(linkResult.error)console.info('University footer links are not configured yet:',linkResult.error.message);else universityLinks.push(...(linkResult.data||[]));
+  renderPosters();renderUniversityLinks();
+}
+loadPostersAndUniversityLinks();
 function updateDentistStatus(){const messages=dentistStatusText[dentistStatusKey];dentistStatus.textContent=messages?messages[currentLang==='ar'?1:0]:'';const buttonLabel=locationButton.querySelector('span');buttonLabel.textContent=dentistSearching?t('Finding nearby dentists…','جارٍ البحث عن أطباء قريبين…'):t('Find dentists near me','اعثر على أطباء قريبين');locationButton.setAttribute('aria-busy',String(dentistSearching))}
 function revealDentistResults(scrollToList=false){const firstReveal=!dentistResultsOpen;dentistResultsOpen=true;dentistResultsPanel.hidden=false;locationButton.setAttribute('aria-expanded','true');dentistFinder.classList.add('is-open');if(firstReveal){dentistResultsPanel.classList.remove('is-revealing');void dentistResultsPanel.offsetWidth;dentistResultsPanel.classList.add('is-revealing');window.setTimeout(()=>dentistResultsPanel.classList.remove('is-revealing'),850)}if(scrollToList)window.setTimeout(()=>dentistResultsPanel.scrollIntoView({behavior:'smooth',block:'start'}),180)}
 function renderDentists(){
@@ -186,9 +219,9 @@ async function loadPublishedContent(){
 loadPublishedContent().catch(error=>{console.error('Could not load published content from Supabase:',error);const toast=document.querySelector('#toast');toast.textContent=currentLang==='ar'?'تعذّر تحميل المحتوى المنشور من قاعدة البيانات.':'Could not load published content from the database.';toast.classList.add('show');window.setTimeout(()=>toast.classList.remove('show'),4500)});
 const menu=document.querySelector('.menu-toggle');const nav=document.querySelector('.nav-links');let menuCloseTimer=null;function openMobileMenu(){window.clearTimeout(menuCloseTimer);nav.classList.remove('mobile-closing');nav.classList.add('mobile-open');menu.setAttribute('aria-expanded','true')}function closeMobileMenu(){if(!nav.classList.contains('mobile-open'))return;nav.classList.remove('mobile-open');menu.setAttribute('aria-expanded','false');if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){nav.classList.remove('mobile-closing');return}nav.classList.add('mobile-closing');window.clearTimeout(menuCloseTimer);menuCloseTimer=window.setTimeout(()=>nav.classList.remove('mobile-closing'),560)}menu.addEventListener('click',()=>{if(menu.getAttribute('aria-expanded')==='true')closeMobileMenu();else openMobileMenu()});
 
-function applyLanguage(){const ar=currentLang==='ar';document.documentElement.lang=ar?'ar':'en';document.documentElement.dir=ar?'rtl':'ltr';document.title=ar?'websitename — معلومات لصحة أسنانك':'websitename — Dental care, made clearer';document.querySelector('#languageToggle').textContent=ar?'English':'العربية';document.querySelector('#languageToggle').setAttribute('aria-label',ar?'Switch language to English':'تغيير اللغة إلى العربية');document.querySelector('.menu-toggle').setAttribute('aria-label',ar?'فتح القائمة':'Open menu');document.querySelector('#backToQuestions').textContent=t('Back','رجوع');document.querySelector('#backToQuestions').setAttribute('aria-label',t('Back to questions','العودة للأسئلة'));document.querySelector('#closeChat').textContent=t('Close','إغلاق');document.querySelector('#adminGateTitle').textContent=t('Admin access','دخول الإدارة');document.querySelector('#adminGateDescription').textContent=t('Enter the admin access number.','أدخل رقم دخول الإدارة.');document.querySelector('#adminCodeLabel').textContent=t('Access number','رقم الدخول');document.querySelector('#adminGateCancel').textContent=t('Cancel','إلغاء');document.querySelector('.admin-gate-submit').textContent=t('Continue','متابعة');
+function applyLanguage(){const ar=currentLang==='ar';document.documentElement.lang=ar?'ar':'en';document.documentElement.dir=ar?'rtl':'ltr';document.title=ar?'فمك يتحدث — معلومات لصحة الفم':'Your Mouth Speaks — Dental care, made clearer';document.querySelector('#languageToggle').textContent=ar?'English':'العربية';document.querySelector('#languageToggle').setAttribute('aria-label',ar?'Switch language to English':'تغيير اللغة إلى العربية');document.querySelector('.menu-toggle').setAttribute('aria-label',ar?'فتح القائمة':'Open menu');document.querySelector('#backToQuestions').textContent=t('Back','رجوع');document.querySelector('#backToQuestions').setAttribute('aria-label',t('Back to questions','العودة للأسئلة'));document.querySelector('#closeChat').textContent=t('Close','إغلاق');document.querySelector('#adminGateTitle').textContent=t('Admin access','دخول الإدارة');document.querySelector('#adminGateDescription').textContent=t('Enter the admin access number.','أدخل رقم دخول الإدارة.');document.querySelector('#adminCodeLabel').textContent=t('Access number','رقم الدخول');document.querySelector('#adminGateCancel').textContent=t('Cancel','إلغاء');document.querySelector('.admin-gate-submit').textContent=t('Continue','متابعة');
 const set=(s,value)=>{const el=document.querySelector(s);if(el)el.innerHTML=value};
-set('.nav-links',`<a href="#answers">${t('Find an answer','ابحث عن إجابة')}</a><a href="#journal">${t('The journal','المدونة')}</a><a href="#videos">${t('Videos','الفيديوهات')}</a><a href="#dentists">${t('Find a dentist','ابحث عن طبيب أسنان')}</a><a href="#about">${t('About us','من نحن')}</a>`);
+set('.nav-links',`<a href="#answers">${t('Find an answer','ابحث عن إجابة')}</a><a href="#journal">${t('The journal','المدونة')}</a><a href="#videos">${t('Videos','الفيديوهات')}</a><a href="#posters">${t('Posters','الملصقات')}</a><a href="#dentists">${t('Find a dentist','ابحث عن طبيب أسنان')}</a><a href="#about">${t('About us','من نحن')}</a>`);
 set('.top-cta',t('Let’s get you answers','لنعثر لك على إجابة'));
 set('.hero h1',ar?'صحة فمك تبدأ<br /><span>بـإجابات واضحة.</span>':'Good oral health<br />starts with <span>good answers.</span>');
 set('.hero-copy',t('A friendly place for the questions you’ve always had about your smile. Thoughtfully guided by dental professionals at BUE.','مساحة ودودة لإجابات أسئلتك عن ابتسامتك، بإرشاد أطباء ومتخصصين في طب الأسنان بالجامعة البريطانية في مصر.'));
@@ -200,13 +233,15 @@ set('.section-heading h2',t('What’s on your mind?','ما الذي يشغل ب�
 set('.other-copy',`<strong>${t('Something else on your mind?','هل لديك سؤال آخر؟')}</strong><span>${t('Tell us what you’re wondering about.','أخبرنا بما تود معرفته.')}</span>`);set('.coming-soon',t('COMING SOON','قريبًا'));document.querySelector('.other-disabled').setAttribute('aria-label',t('Other questions coming soon','أسئلة أخرى — قريبًا'));
 set('.trust-line',`${t('Made with care alongside dental professionals at','بالتعاون مع أطباء ومتخصصين في طب الأسنان بـ')} <strong>BUE</strong>`);
 set('.compose-label',t('PICK A QUESTION TO GET STARTED','اختر سؤالًا لنبدأ'));set('.chat-footer',t('Friendly information, supported by dental professionals. For personal advice, please speak with your dentist.','معلومات إرشادية بالتعاون مع متخصصين. للحصول على نصيحة شخصية، يرجى استشارة طبيب الأسنان.'));
-set('.journal-heading .soft-eyebrow',t('WEBSITENAME JOURNAL','مدونة WEBSITENAME'));set('.journal h2',ar?'مقالات قصيرة<br />لابتسامة أجمل.':'Little reads for<br />brighter smiles.');set('.all-articles',t('All articles','كل المقالات'));
+set('.journal-heading .soft-eyebrow',t('YOUR MOUTH SPEAKS · JOURNAL','مدونة فمك يتحدث'));set('.journal h2',ar?'مقالات قصيرة<br />لابتسامة أجمل.':'Little reads for<br />brighter smiles.');set('.all-articles',t('All articles','كل المقالات'));
+set('#postersEyebrow',t('FROM OUR COMMUNITY','من مجتمعنا'));set('#postersHeading',t('Posters and resources.','ملصقات ومواد توعوية.'));set('#postersIntro',t('Helpful visual guides from the BUE dental community.','مواد مرئية مفيدة من مجتمع طب الأسنان بالجامعة البريطانية في مصر.'));
 set('#videosEyebrow',t('WATCH AND LEARN','شاهد وتعلّم'));set('#videosHeading',t('Dental care, explained.','صحة الفم ببساطة.'));set('#videosIntro',t('Short videos to help make oral health easier to understand.','فيديوهات قصيرة تساعدك على فهم صحة الفم والعناية به.'));renderVideos();
 set('.directory-heading .eyebrow',t('A DIRECTORY YOU CAN TRUST','دليل لمساعدتك في الاختيار'));set('#dentistHeading',t('Find a dentist near you.','اعثر على طبيب أسنان قريب منك.'));set('.directory-heading p',t('Browse practices reviewed by our team, or sort listings by distance using your location.','تصفّح العيادات التي يراجعها فريقنا، أو رتّب النتائج حسب المسافة باستخدام موقعك.'));set('.dentist-search-label',t('Or search by dentist, clinic, or area','أو ابحث باسم الطبيب أو العيادة أو المنطقة'));dentistSearch.placeholder=t('Dentist, clinic, or area','طبيب أسنان أو عيادة أو منطقة');dentistSearch.dir=ar?'rtl':'ltr';locationButton.querySelector('span').textContent=dentistSearching?t('Finding nearby dentists…','جارٍ البحث عن أطباء قريبين…'):t('Find dentists near me','اعثر على أطباء قريبين');
 set('.editorial-note p',`${t('Good advice comes from people who care.','النصيحة الجيدة تأتي ممن يهتمون بصحتك.')}<br /><b>${t('Every article is created with dental professionals at BUE.','كل مقال يُعد بالتعاون مع أطباء ومتخصصين في طب الأسنان بالجامعة البريطانية في مصر.')}</b>`);
 set('.about-top .eyebrow',t('A SMILE IS A TEAM EFFORT',''));set('.about-top h2',ar?'تعرّف على فريق<br />صنع هذه <span>المبادرة.</span>':'Meet the people<br />behind the <span>care.</span>');set('.about-top p',t('We’re a team of BUE students working alongside dental professionals to make oral health information feel a little more human — and a lot easier to find.','نحن فريق من طلاب الجامعة البريطانية في مصر، نعمل مع أطباء ومتخصصين لنجعل معلومات صحة الفم أقرب إليك وأسهل في الوصول.'));document.querySelector('#cofoundersHeading').textContent=t('CO-FOUNDERS','المؤسسان');
 set('.about-foot',`<span>${t('Made with care and a lot of curiosity.','صُنع بعناية وكثير من الشغف والفضول.')}</span><span>${t('THE BUE DENTAL HYGIENE PROJECT · 2026','مشروع صحة الأسنان بالجامعة البريطانية · ٢٠٢٦')}</span>`);
-set('.footer>span',t('A softer place to start caring for your smile.','مساحة ودودة لتبدأ العناية بابتسامتك.'));set('.footer>a:last-child',t('Back to top','العودة إلى الأعلى'));
-renderQuestions();renderBlogs();renderPeople();renderDentists();renderVideos();if(searchWrap.classList.contains('open'))renderResults();}
+set('#footerTagline',t('A softer place to start caring for your smile.','مساحة ودودة لتبدأ العناية بابتسامتك.'));set('#backToTop',t('Back to top','العودة إلى الأعلى'));set('#universityLinksHeading',t('University links','روابط الجامعة'));
+document.querySelectorAll('.brand span').forEach(node=>node.textContent=ar?'فمك يتحدث':'Your Mouth Speaks');document.querySelector('.brand').setAttribute('aria-label',ar?'فمك يتحدث':'Your Mouth Speaks');document.querySelector('.mini-brand').textContent=ar?'فمك يتحدث':'Your Mouth Speaks';
+renderQuestions();renderBlogs();renderPeople();renderDentists();renderVideos();renderPosters();renderUniversityLinks();if(searchWrap.classList.contains('open'))renderResults();}
 document.querySelector('#languageToggle').addEventListener('click',()=>{currentLang=currentLang==='ar'?'en':'ar';localStorage.setItem('siteLanguage',currentLang);window.currentLanguage=currentLang;applyLanguage()});document.querySelector('.nav-links').addEventListener('click',e=>{if(e.target.closest('a'))closeMobileMenu()});window.currentLanguage=currentLang;applyLanguage();
 document.querySelector('#adminAccess').addEventListener('click',()=>{window.location.href='admin.html'});

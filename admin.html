@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#f7f4ff" />
-  <title>Admin · websitename</title>
+  <title>Admin · Your Mouth Speaks</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -13,7 +13,7 @@
 </head>
 <body class="admin-page">
   <header class="admin-header">
-    <a class="brand" href="index.html"><span>websitename</span></a>
+    <a class="brand" href="index.html"><span data-en="Your Mouth Speaks" data-ar="فمك يتحدث">فمك يتحدث</span></a>
     <div class="admin-header-actions"><button class="language-toggle" id="adminLanguage" type="button">English</button><button class="admin-site-link admin-signout" id="adminSignOut" type="button" hidden data-en="Sign out" data-ar="تسجيل الخروج">تسجيل الخروج</button><a class="admin-site-link" href="index.html" data-en="View website" data-ar="عرض الموقع">عرض الموقع</a></div>
   </header>
   <main class="admin-main">
@@ -41,14 +41,14 @@
       </form>
     </section>
     <section class="admin-intro" hidden>
-      <div class="eyebrow" data-en="WEBsitename CONTENT STUDIO" data-ar="استوديو محتوى WEBSITENAME">استوديو محتوى WEBSITENAME</div>
+      <div class="eyebrow" data-en="YOUR MOUTH SPEAKS CONTENT STUDIO" data-ar="استوديو محتوى فمك يتحدث">استوديو محتوى فمك يتحدث</div>
       <h1 id="adminWelcome">مرحبًا بعودتك</h1>
       <p data-en="Add a question and its ready-made ZOY answer, or publish a doctor’s blog. New entries appear on the website right away." data-ar="أضف سؤالًا وإجابة زوي الجاهزة، أو انشر مقالًا لطبيب. ستظهر الإضافات على الموقع فورًا.">أضف سؤالًا وإجابة زوي الجاهزة، أو انشر مقالًا لطبيب. ستظهر الإضافات على الموقع فورًا.</p>
     </section>
 
     <div class="admin-layout" hidden>
       <section class="editor-card">
-        <div class="editor-tabs" role="tablist"><button class="editor-tab active" type="button" role="tab" aria-selected="true" aria-controls="faqForm" data-panel="faqPanel" data-en="Add FAQ" data-ar="إضافة سؤال شائع">إضافة سؤال شائع</button><button class="editor-tab" type="button" role="tab" aria-selected="false" aria-controls="blogForm" data-panel="blogPanel" data-en="Write a blog" data-ar="كتابة مقال">كتابة مقال</button><button class="editor-tab" type="button" role="tab" aria-selected="false" aria-controls="dentistForm" data-panel="dentistPanel" data-en="Add a dentist" data-ar="إضافة طبيب أسنان">إضافة طبيب أسنان</button><button class="editor-tab" type="button" role="tab" aria-selected="false" aria-controls="videoForm" data-panel="videoPanel" data-en="Add a video" data-ar="إضافة فيديو">إضافة فيديو</button></div>
+        <div class="editor-tabs" role="tablist"><button class="editor-tab active" type="button" role="tab" aria-selected="true" aria-controls="faqForm" data-panel="faqPanel" data-en="Add FAQ" data-ar="إضافة سؤال شائع">إضافة سؤال شائع</button><button class="editor-tab" type="button" role="tab" aria-selected="false" aria-controls="blogForm" data-panel="blogPanel" data-en="Write a blog" data-ar="كتابة مقال">كتابة مقال</button><button class="editor-tab" type="button" role="tab" aria-selected="false" aria-controls="dentistForm" data-panel="dentistPanel" data-en="Add a dentist" data-ar="إضافة طبيب أسنان">إضافة طبيب أسنان</button><button class="editor-tab" type="button" role="tab" aria-selected="false" aria-controls="videoForm" data-panel="videoPanel" data-en="Add a video" data-ar="إضافة فيديو">إضافة فيديو</button><button class="editor-tab" type="button" role="tab" aria-selected="false" aria-controls="posterForm" data-panel="posterPanel" data-en="Add a poster" data-ar="إضافة ملصق">إضافة ملصق</button><button class="editor-tab" type="button" role="tab" aria-selected="false" aria-controls="universityLinkForm" data-panel="universityLinkPanel" data-en="Add a university link" data-ar="إضافة رابط جامعي">إضافة رابط جامعي</button></div>
         <form id="faqForm" class="editor-form" data-panel-content="faqPanel">
           <div class="form-heading"><div><h2 data-en="Add a FAQ" data-ar="إضافة سؤال شائع">إضافة سؤال شائع</h2><p data-en="Write the question and one ready-made question-and-answer pair for ZOY." data-ar="اكتب السؤال وأضف سؤالًا جاهزًا وإجابته ليعرضهما زوي.">اكتب السؤال وأضف سؤالًا جاهزًا وإجابته ليعرضهما زوي.</p></div></div>
           <div class="field-grid">
@@ -139,6 +139,33 @@
           <p class="video-admin-note" data-en="For a video file on your computer, upload it to YouTube as Unlisted, then paste its link here. The video itself is not uploaded to this website." data-ar="إذا كان الفيديو على جهازك، ارفعه إلى YouTube كفيديو غير مدرج، ثم الصق رابطه هنا. لا يُرفع ملف الفيديو إلى هذا الموقع.">إذا كان الفيديو على جهازك، ارفعه إلى YouTube كفيديو غير مدرج، ثم الصق رابطه هنا. لا يُرفع ملف الفيديو إلى هذا الموقع.</p>
           <button class="submit-button" type="submit" data-en="Save video" data-ar="حفظ الفيديو">حفظ الفيديو</button>
         </form>
+
+        <form id="posterForm" class="editor-form" data-panel-content="posterPanel" hidden>
+          <div class="form-heading"><div><h2 data-en="Add a poster" data-ar="إضافة ملصق">إضافة ملصق</h2><p data-en="Upload a poster image and add its title and description in both languages. It will be stored in Supabase Storage." data-ar="ارفع صورة الملصق وأضف عنوانه ووصفه باللغتين. ستُحفظ الصورة في تخزين Supabase.">ارفع صورة الملصق وأضف عنوانه ووصفه باللغتين. ستُحفظ الصورة في تخزين Supabase.</p></div></div>
+          <div class="field-grid">
+            <label class="field-span-all"><span data-en="Poster image · JPG, PNG, or WebP · up to 10 MB" data-ar="صورة الملصق · JPG أو PNG أو WebP · حتى ١٠ ميجابايت">صورة الملصق · JPG أو PNG أو WebP · حتى ١٠ ميجابايت</span><input name="posterImage" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+            <label><span data-en="Poster title · English" data-ar="عنوان الملصق · الإنجليزية">عنوان الملصق · الإنجليزية</span><input name="posterTitleEn" required maxlength="140" /></label>
+            <label><span data-en="Poster title · Arabic" data-ar="عنوان الملصق · العربية">عنوان الملصق · العربية</span><input name="posterTitleAr" required maxlength="140" dir="rtl" /></label>
+            <label><span data-en="Description · English (optional)" data-ar="الوصف · الإنجليزية (اختياري)">الوصف · الإنجليزية (اختياري)</span><textarea name="posterDescriptionEn" rows="3" maxlength="500"></textarea></label>
+            <label><span data-en="Description · Arabic (optional)" data-ar="الوصف · العربية (اختياري)">الوصف · العربية (اختياري)</span><textarea name="posterDescriptionAr" rows="3" maxlength="500" dir="rtl"></textarea></label>
+            <label><span data-en="Order (smaller numbers appear first)" data-ar="الترتيب (الأرقام الأصغر تظهر أولًا)">الترتيب (الأرقام الأصغر تظهر أولًا)</span><input name="posterOrder" type="number" min="0" step="1" value="0" /></label>
+            <label><span data-en="Visibility" data-ar="حالة النشر">حالة النشر</span><select name="posterStatus"><option value="draft" data-en="Draft" data-ar="مسودة">مسودة</option><option value="published" data-en="Published" data-ar="منشور">منشور</option></select></label>
+          </div>
+          <p class="video-admin-note" data-en="Publish a few at a time; the public page shows posters in a single vertical column, with a Show more button." data-ar="ستظهر الملصقات في عمود رأسي واحد، مع زر لعرض المزيد.">ستظهر الملصقات في عمود رأسي واحد، مع زر لعرض المزيد.</p>
+          <button class="submit-button" type="submit" data-en="Save poster" data-ar="حفظ الملصق">حفظ الملصق</button>
+        </form>
+
+        <form id="universityLinkForm" class="editor-form" data-panel-content="universityLinkPanel" hidden>
+          <div class="form-heading"><div><h2 data-en="Add a university link" data-ar="إضافة رابط جامعي">إضافة رابط جامعي</h2><p data-en="Add an official university page or resource to the footer." data-ar="أضف صفحة رسمية أو موردًا جامعيًا إلى تذييل الموقع.">أضف صفحة رسمية أو موردًا جامعيًا إلى تذييل الموقع.</p></div></div>
+          <div class="field-grid">
+            <label><span data-en="Link name · English" data-ar="اسم الرابط · الإنجليزية">اسم الرابط · الإنجليزية</span><input name="linkLabelEn" required maxlength="100" /></label>
+            <label><span data-en="Link name · Arabic" data-ar="اسم الرابط · العربية">اسم الرابط · العربية</span><input name="linkLabelAr" required maxlength="100" dir="rtl" /></label>
+            <label class="field-span-all"><span data-en="University URL" data-ar="رابط الجامعة">رابط الجامعة</span><input name="universityUrl" type="url" placeholder="https://..." required maxlength="500" /></label>
+            <label><span data-en="Order (smaller numbers appear first)" data-ar="الترتيب (الأرقام الأصغر تظهر أولًا)">الترتيب (الأرقام الأصغر تظهر أولًا)</span><input name="linkOrder" type="number" min="0" step="1" value="0" /></label>
+            <label><span data-en="Visibility" data-ar="حالة النشر">حالة النشر</span><select name="linkStatus"><option value="draft" data-en="Draft" data-ar="مسودة">مسودة</option><option value="published" data-en="Published" data-ar="منشور">منشور</option></select></label>
+          </div>
+          <button class="submit-button" type="submit" data-en="Save footer link" data-ar="حفظ رابط التذييل">حفظ رابط التذييل</button>
+        </form>
       </section>
 
       <aside class="saved-card">
@@ -148,6 +175,8 @@
         <div class="saved-section"><h3><span data-en="Blogs" data-ar="المقالات">المقالات</span><span id="blogCount" class="count-pill">0</span></h3><div id="savedBlogs" class="saved-list"></div></div>
         <div class="saved-section"><h3><span data-en="Dentists" data-ar="أطباء الأسنان">أطباء الأسنان</span><span id="dentistCount" class="count-pill">0</span></h3><div id="savedDentists" class="saved-list"></div></div>
         <div class="saved-section"><h3><span data-en="Videos" data-ar="الفيديوهات">الفيديوهات</span><span id="videoCount" class="count-pill">0</span></h3><div id="savedVideos" class="saved-list"></div></div>
+        <div class="saved-section"><h3><span data-en="Posters" data-ar="الملصقات">الملصقات</span><span id="posterCount" class="count-pill">0</span></h3><div id="savedPosters" class="saved-list"></div></div>
+        <div class="saved-section"><h3><span data-en="University links" data-ar="روابط الجامعة">روابط الجامعة</span><span id="universityLinkCount" class="count-pill">0</span></h3><div id="savedUniversityLinks" class="saved-list"></div></div>
         <div id="adminNotice" class="admin-notice" role="status" aria-live="polite"></div>
       </aside>
     </div>
